@@ -414,3 +414,33 @@ for locale, entries in _RC1_TEXTS.items():
         TRANSLATIONS[locale][('SY_RENDER', key)] = value
         TRANSLATIONS[locale][('SY_RENDER', 'SY Render: ' + key)] = value
         TRANSLATIONS[locale][('*', 'SY Render: ' + key)] = value
+
+_PREVIEW = (
+    ('Max Sample Reduction', '移動時取樣目標最大降幅', '移动时采样目标最大降幅'),
+    ('Limit the moving sample target reduction. First samples appear immediately even at zero',
+     '限制移動時的取樣目標降幅。設為零仍會立刻顯示第一個有效樣本',
+     '限制移动时的采样目标降幅。设为零仍会立刻显示第一个有效样本'),
+    ('Match Final Samples and Volume', '預覽跟隨成品取樣與體積解析度', '预览跟随成品采样与体积分辨率'),
+    ('Use final sample count and volume cell size in the preview only',
+     '僅在預覽時套用成品的取樣數與體積格子尺寸', '仅在预览时套用成品的采样数与体积格子尺寸'),
+    ('SY Frame Review', 'SY 逐幀檢視', 'SY 逐帧检查'),
+    ('Wait for a fresh SY image before advancing each frame',
+     '每幀先顯示新的 SY 影像再前進。按暫停停止逐幀檢視', '每帧先显示新的 SY 图像再前进。按暂停停止逐帧检查'),
+    ('Refresh SY Scene', '重新同步 SY 場景', '重新同步 SY 场景'),
+    ('Synchronize complex nodes, caches and geometry again',
+     '重新同步複雜節點、快取與幾何體', '重新同步复杂节点、缓存与几何体'),
+    ('Check rendered view and simulation cache', '請確認已啟用渲染視圖且模擬快取可用', '请确认已启用渲染视图且模拟缓存可用'),
+    ('Syncing scene', '正在同步場景', '正在同步场景'),
+    ('Starting SY preview', '正在啟動 SY 預覽', '正在启动 SY 预览'),
+    ('Frame', '幀', '帧'), ('Samples', '次取樣', '次采样'), ('Updating', '更新中', '更新中'),
+    ('SY preview stopped', 'SY 預覽已停止，請重新同步', 'SY 预览已停止，请重新同步'),
+    ('Preview error', '預覽錯誤', '预览错误'),
+    ('Volume file missing', '缺少體積檔案', '缺少体积文件'),
+    ('Simulation cache unavailable', '找不到模擬快取', '找不到模拟缓存'),
+    ('Unbaked simulation', '未烘焙模擬', '未烘焙模拟'),
+)
+for key, traditional, simplified in _PREVIEW:
+    for language, text in [('zh_HANT', traditional), ('zh_HANS', simplified)]:
+        TRANSLATIONS[language][('SY_RENDER', key)] = text
+        if len(key) > 28:
+            TRANSLATIONS[language][('*', key)] = text

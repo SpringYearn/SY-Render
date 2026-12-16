@@ -27,6 +27,11 @@ def bloom_mode_set(self, value):
 
 
 class SY_RenderSettings(PropertyGroup):
+    motion_drop: IntProperty(name="Max Sample Reduction", min=0, max=90, default=25, subtype='PERCENTAGE',
+        update=refresh, translation_context=SY_I18N_CONTEXT,
+        description="Limit the moving sample target reduction. First samples appear immediately even at zero")
+    follow_final: BoolProperty(name="Match Final Samples and Volume", default=False, update=refresh,
+        translation_context=SY_I18N_CONTEXT, description="Use final sample count and volume cell size in the preview only")
     render_samples: IntProperty(name='Render Samples', default=64, min=1, max=4096, update=refresh, description='SY Render: Samples used for the final image', translation_context='SY_RENDER')
     viewport_samples: IntProperty(name='Viewport Samples', default=16, min=1, max=4096, update=refresh, description='SY Render: Samples used for the rendered viewport', translation_context='SY_RENDER')
     use_raytracing: BoolProperty(name='Reflection & Transmission Rays', default=True, update=refresh, description='SY Render: Enable reflection and transmission rays with screen tracing, optional world emission hits and probe fallback', translation_context='SY_RENDER')
@@ -183,8 +188,17 @@ class RENDER_PT_sy_render(Panel):
         row = layout.row(align=True)
         for ident, label in [('FAST', "Fast"), ('BALANCED', "Balanced"), ('CINEMATIC', "Cinematic")]:
             row.operator('render.sy_render_preset', text=label, text_ctxt=SY_I18N_CONTEXT).preset = ident
-        for name in ('render_samples', 'viewport_samples'):
-            layout.prop(p, name)
+        layout.prop(p, 'render_samples')
+        row = layout.row()
+        row.enabled = not p.follow_final
+        row.prop(p, 'viewport_samples')
+        layout.prop(p, 'follow_final')
+        layout.prop(p, 'motion_drop', slider=True)
+        row = layout.row(align=True)
+        row.label(text="SY Frame Review", text_ctxt=SY_I18N_CONTEXT)
+        for direction, icon in ((-1, 'PLAY_REVERSE'), (0, 'PAUSE'), (1, 'PLAY')):
+            row.operator("render.sy_frame_review", text="", icon=icon).direction = direction
+        layout.operator("render.sy_resync", icon="FILE_REFRESH")
 
 
 class RENDER_PT_sy_lighting(SYRenderPanel, Panel):
@@ -236,7 +250,10 @@ class RENDER_PT_sy_volumes(SYRenderPanel, Panel):
 
     def draw(self, context):
         p, layout = self.settings_layout(context)
-        for name in ('volume_tile_size_viewport', 'volume_tile_size', 'volume_steps',
+        row = layout.row()
+        row.enabled = not p.follow_final
+        row.prop(p, 'volume_tile_size_viewport')
+        for name in ('volume_tile_size', 'volume_steps',
                      'volume_backscatter', 'volume_multiscatter', 'volume_precision', 'volume_shadows'):
             layout.prop(p, name)
         col = layout.column()

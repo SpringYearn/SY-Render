@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 bl_info = {
     'name': 'SY Render', 'author': 'SY Render contributors',
-    'version': (0, 1, 2), 'blender': (4, 5, 0),
+    'version': (0, 2, 0), 'blender': (4, 5, 0),
     'location': 'Properties > Render > Render Engine',
     'description': 'Native SY rendering through an included isolated core',
     'category': 'Render',
 }
 import sys
 import bpy
-from . import properties_render_sy as ui
+from . import properties_render_sy as ui, playback
 from .backend import validate_installation
 from .engine import SYRenderEngine, tick, stop_all
 
@@ -55,6 +55,7 @@ def _stock_panels():
 
 @bpy.app.handlers.persistent
 def _stop_workers(*_args):
+    playback.stop()
     stop_all()
 
 
@@ -72,7 +73,7 @@ def register():
             'enable this add-on. / 請先停用舊 SY Render（distribution-source）並重開 Blender。'
         )
     try:
-        for cls in (SYRenderEngine, *ui.classes):
+        for cls in (SYRenderEngine, playback.SY_OT_review, playback.SY_OT_resync, *ui.classes):
             bpy.utils.register_class(cls)
             _registered.append(cls)
         ui.register_props()
@@ -82,7 +83,7 @@ def register():
             _panels.append((panel, local, panel.__dict__.get('COMPAT_ENGINES')))
             panel.COMPAT_ENGINES = set(engines) | {'SY_RENDER'}
         bpy.app.timers.register(tick, persistent=True)
-        for name in ('load_pre', 'render_cancel', 'quit_pre'):
+        for name in ('load_pre', 'render_init', 'render_cancel', 'quit_pre'):
             handlers = getattr(bpy.app.handlers, name, None)
             if handlers is not None and _stop_workers not in handlers:
                 handlers.append(_stop_workers)
@@ -93,8 +94,9 @@ def register():
 
 def unregister():
     global _props_registered
+    playback.stop()
     stop_all()
-    for name in ('load_pre', 'render_cancel', 'quit_pre'):
+    for name in ('load_pre', 'render_init', 'render_cancel', 'quit_pre'):
         handlers = getattr(bpy.app.handlers, name, None)
         if handlers is not None and _stop_workers in handlers:
             handlers.remove(_stop_workers)

@@ -1,4 +1,13 @@
-# SY Render
+# SY Render 0.2.0 外掛預覽版
+
+此本機開發分支以 v0.1.2 為起點。官方 Blender 4.5 的第四顆渲染球可使用常駐 SY 核心、浮點共用記憶體、漸進預覽和逐幀檢視。保留成品渲染與官方引擎。未發佈至 GitHub。
+
+- [安裝與回復](docs/INSTALL_0.2.0_zh-TW.md)
+- [場景、效能、畫質及限制](docs/QA_0.2.0_zh-TW.md)
+- [修改紀錄](docs/CHANGELOG.md)
+- [建置與完整來源](BUILD.md)
+
+## 歷史版本 0.1.2
 
 SY Render 是基於 Blender 4.5.5 LTS 的獨立 GPU 渲染引擎。這個儲存庫保存 Windows x64 的最終原生版、官方 Blender 4.5 的 0.1.2 外掛版，以及對應的 GPL 原始碼。
 

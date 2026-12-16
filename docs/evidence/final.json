@@ -1,0 +1,78 @@
+[
+  {
+    "scene": "fire_64",
+    "size": [
+      480,
+      270
+    ],
+    "passes": [
+      "ViewLayer.Combined.R",
+      "ViewLayer.Combined.G",
+      "ViewLayer.Combined.B",
+      "ViewLayer.Combined.A",
+      "ViewLayer.Depth.Z"
+    ],
+    "sha256": "4c648f3bf80ee45374fbdbcc9e552932769b580b82a09ff032f6f84f4409bd8a",
+    "base_s": 3.752074200019706,
+    "new_s": 3.3450175000180025,
+    "core_s": 2.35999999998603,
+    "host_return_s": 0.006838000001152977
+  },
+  {
+    "scene": "fog_64",
+    "size": [
+      480,
+      270
+    ],
+    "passes": [
+      "ViewLayer.Combined.R",
+      "ViewLayer.Combined.G",
+      "ViewLayer.Combined.B",
+      "ViewLayer.Combined.A",
+      "ViewLayer.Depth.Z"
+    ],
+    "sha256": "fd153a4f96ea77cf9541b74c04225877977512207ac8928fe23c2f6c3b67b4ba",
+    "base_s": 7.876626199984457,
+    "new_s": 8.078934699995443,
+    "core_s": 6.9060000000172295,
+    "host_return_s": 0.008191200002329424
+  },
+  {
+    "scene": "glass_64",
+    "size": [
+      480,
+      270
+    ],
+    "passes": [
+      "ViewLayer.Combined.R",
+      "ViewLayer.Combined.G",
+      "ViewLayer.Combined.B",
+      "ViewLayer.Combined.A",
+      "ViewLayer.Depth.Z"
+    ],
+    "sha256": "bc476a12ccee4d709894120163ad5bf3c9b984bc1ed2e24f52c22aabd73888be",
+    "base_s": 3.5455500000098255,
+    "new_s": 4.056437699997332,
+    "core_s": 2.8910000000032596,
+    "host_return_s": 0.0072521000111009926
+  },
+  {
+    "scene": "portrait_64",
+    "size": [
+      480,
+      270
+    ],
+    "passes": [
+      "ViewLayer.Combined.R",
+      "ViewLayer.Combined.G",
+      "ViewLayer.Combined.B",
+      "ViewLayer.Combined.A",
+      "ViewLayer.Depth.Z"
+    ],
+    "sha256": "62dc9ded1082386aeeba146a08f325d109501e8da102786cfd1a66cd86325924",
+    "base_s": 3.8556766000110656,
+    "new_s": 3.544276600005105,
+    "core_s": 2.5780000000086147,
+    "host_return_s": 0.006803800002671778
+  }
+]

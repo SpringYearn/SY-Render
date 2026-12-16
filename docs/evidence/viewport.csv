@@ -1,0 +1,14 @@
+name,resolution,input,frames,fps,slow,peak_mib,p50_ms,p95_ms,first_s,settle_s,gpu_submit_ms,read_wait_ms,transfer_ms
+matrix_fire_base,1280x720,227,0,0.0,0,2684,,,,,,,
+matrix_fire_eevee,1280x720,246,246,61.5,56,2631,5.9,7.5,,,,,
+matrix_fire_new_edits,1280x720,164,92,23.0,22,2762,79.1,96.2,4.94,1.29,8.34,32.72,1.27
+matrix_fog_base,1280x720,231,0,0.0,0,2726,,,,,,,
+matrix_fog_eevee,1280x720,246,246,61.5,58,2633,6.5,7.9,,,,,
+matrix_fog_new,1280x720,83,18,4.5,3,2792,343.9,428.2,5.77,7.17,11.16,212.76,1.47
+matrix_glass_base,1280x720,252,0,0.0,0,2664,,,,,,,
+matrix_glass_eevee,1280x720,200,200,50.0,12,2621,5.5,7.1,,,,,
+matrix_glass_new,1280x720,197,59,14.75,14,2716,95.5,114.1,4.71,2.02,6.91,59.67,1.27
+matrix_portrait_base,1280x720,242,0,0.0,0,2667,,,,,,,
+matrix_portrait_eevee,1280x720,247,247,61.75,61,1732,3.9,6.0,,,,,
+matrix_portrait_new_edits,1280x720,167,67,16.75,16,3625,94.8,129.4,5.25,1.69,8.13,47.1,1.43
+matrix_portrait_new_fix,1280x720,188,70,17.5,17,2737,91.4,96.1,5.11,1.7,7.52,47.3,1.3

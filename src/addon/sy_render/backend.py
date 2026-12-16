@@ -9,13 +9,13 @@ SOURCE_COMMIT = '1d5ee7b6b8e931b98620aa7f852ae451ba32818b'
 ACTIVE_JOBS=set()
 
 def validate_installation():
-    required = ('runtime/blender.exe', 'runtime/python311.dll', 'worker.py',
+    required = ('runtime/blender.exe', 'runtime/python311.dll', 'worker.py', 'viewer.py', 'sy_wire.py',
                 'runtime/4.5/scripts/startup/bl_ui/properties_render_sy.py')
     missing = [name for name in required if not (ROOT/name).is_file()]
     if missing:
         raise RuntimeError(
             'SY Render runtime is missing/incomplete. Install the full '
-            'SY_Render_0.1.2_Blender_4.5_Windows_x64.zip, not the corresponding '
+            'SY_Render_0.2.0_Blender_4.5_Windows_x64.zip, not the corresponding '
             'source archive. / 缺少 SY 渲染核心，請安裝完整外掛 ZIP，勿安裝原始碼包。 '
             'Missing: ' + ', '.join(missing)
         )
@@ -25,6 +25,7 @@ class Job:
         validate_installation()
         self.folder = Path(tempfile.mkdtemp(prefix='SY_Render_'))
         self.process = None
+        self.cancelled = False
         self.log = None
         self.started = time.monotonic()
         self.scene_file = self.folder / ((Path(bpy.data.filepath).stem or 'Untitled') + '.blend')
@@ -32,9 +33,14 @@ class Job:
                        source_commit=SOURCE_COMMIT, original_file=bpy.data.filepath, viewport=viewport,
                        views=[v.name for v in scene.view_layers if v.use])
         # Library export does not change the open filename, image paths or save the user's file.
-        bpy.data.libraries.write(str(self.scene_file), {scene}, path_remap='ABSOLUTE', fake_user=False, compress=False)
-        (self.folder/'request.json').write_text(json.dumps(request),encoding='utf-8')
         self.request = request
+        (self.folder/'request.json').write_text(json.dumps(request),encoding='utf-8')
+        try:
+            bpy.data.libraries.write(str(self.scene_file), {scene}, path_remap='ABSOLUTE',
+                                     fake_user=False, compress=False)
+        except Exception:
+            self.cleanup()
+            raise
 
     def start(self):
         validate_installation()
@@ -46,11 +52,20 @@ class Job:
             path=(Path(bpy.utils.user_resource('DATAFILES',create=True))/'sy_render_core_cache'/SOURCE_COMMIT[:12]) if kind=='DATAFILES' else self.folder/'profile'/kind.lower()
             path.mkdir(parents=True,exist_ok=True)
             env['BLENDER_USER_'+kind]=str(path)
+        # Isolate Blender recovery and scratch files from the host.
+        env['TMP'] = env['TEMP'] = str(self.folder)
         self.log=(self.folder/'worker.log').open('w',encoding='utf-8')
-        command=[str(exe),'--background','--factory-startup','--gpu-backend','opengl','--python-exit-code','1',
-                 '--python',str(ROOT/'worker.py'),'--',str(self.folder)]
+        live = bool(self.request['viewport'] and 'uid' in self.request['viewport'])
+        flags = ['--no-window-focus','-p','-24000','-24000','640','480'] if live else ['--background']
+        script = 'viewer.py' if live else 'worker.py'
+        command = [str(exe), *flags, '--factory-startup', '--disable-autoexec',
+                   '--gpu-backend', 'opengl', '--python-exit-code', '1',
+                   '--python', str(ROOT/script), '--', str(self.folder)]
+        info = subprocess.STARTUPINFO()
+        info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        info.wShowWindow = subprocess.SW_HIDE
         self.process=subprocess.Popen(command,env=env,stdout=self.log,stderr=subprocess.STDOUT,
-                                      creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                                      startupinfo=info, creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         ACTIVE_JOBS.add(self)
 
     def poll(self):
@@ -72,7 +87,9 @@ class Job:
         self.stop()
         status=self.folder/'response.json'
         if self.process.returncode or not status.is_file():
-            text=(self.folder/'worker.log').read_text(encoding='utf-8',errors='replace')[-3500:]
+            with (self.folder/'worker.log').open('rb') as log:
+                log.seek(max(0, os.fstat(log.fileno()).st_size - 3500))
+                text=log.read().decode('utf-8', errors='replace')
             raise RuntimeError('SY core failed. Log: '+str(self.folder/'worker.log')+'\n'+text)
         data=json.loads(status.read_text(encoding='utf-8'))
         if not data.get('completed') or data.get('build_hash')!=SOURCE_COMMIT[:12]: raise RuntimeError('Unexpected SY core version/result.')
@@ -80,7 +97,8 @@ class Job:
 
     def cleanup(self):
         self.stop()
-        if self.process and self.process.returncode==0 and not os.environ.get('SY_ADDON_KEEP_JOBS'):
+        if (not self.process or self.cancelled or self.process.returncode == 0 or
+                (self.request['viewport'] and 'uid' in self.request['viewport'])) and not os.environ.get('SY_ADDON_KEEP_JOBS'):
             root=Path(tempfile.gettempdir()).resolve();target=self.folder.resolve()
             if target.parent==root and target.name.startswith('SY_Render_') and (target/'request.json').is_file():
-                shutil.rmtree(target)
+                shutil.rmtree(target, ignore_errors=True)
