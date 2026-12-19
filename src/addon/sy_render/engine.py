@@ -117,8 +117,16 @@ class SYRenderEngine(bpy.types.RenderEngine):
             return
         self._region = region.as_pointer()
         self._screen = context.screen.as_pointer()
-        if self._live and (self._live not in LIVE or 0 < self._live.reload_at <= now()):
+        scene = depsgraph.scene_eval.original
+        if self._live and (self._live not in LIVE or self._live.scene_id != scene.as_pointer()):
             self.release()
+        elif self._live and self._live.reload_due():
+            # Keep only a same-frame image while its replacement starts.
+            # The new session's last is still None, so this is never final.
+            if self._live.key and self._live.key['layer'] != context.view_layer.name:
+                self._texture = self._drawn = None
+            self._live.close()
+            self._live = None
         meta = None
         try:
             if not self._live and now() >= self._retry:
@@ -134,12 +142,15 @@ class SYRenderEngine(bpy.types.RenderEngine):
                         (region.width, region.height), format='RGBA16F',
                         data=gpu.types.Buffer('FLOAT', pixels.size, pixels))
         except Exception as exc:
+            reason = 'Not enough space for preview' if getattr(exc, 'errno', None) == 28 else str(exc)
+            save_error(self._live, exc)
             self.release()
-            self._error = str(exc)
+            self._error = reason
             self._retry = now() + 5
             print('SY viewport:', exc, flush=True)
         if (self._texture and self._drawn and self._live and not meta and
-                self._drawn['frame'] != context.scene.frame_current and not context.screen.is_animation_playing):
+                (self._drawn['frame'], self._drawn['sub']) != (scene.frame_current, scene.frame_subframe)
+                and not context.screen.is_animation_playing):
             self._texture = self._drawn = None
         if self._texture:
             old = gpu.state.blend_get()
@@ -161,6 +172,23 @@ class SYRenderEngine(bpy.types.RenderEngine):
         show_status(self, region)
 
 
+def save_error(state, exc):
+    """Keep one small diagnostic. Do not persist file names or scene content."""
+    import json
+    from pathlib import Path
+    try:
+        root = Path(bpy.utils.user_resource('DATAFILES', create=True))
+        payload = dict(addon='0.2.1', blender=bpy.app.version_string,
+                       type=type(exc).__name__, errno=getattr(exc, 'errno', None),
+                       phase=state.phase if state else 'Starting SY preview',
+                       seconds=round(now() - state.started, 2) if state else 0,
+                       status=state.job.poll() if state and state.job else None,
+                       time=time.strftime('%Y-%m-%d %H:%M:%S'))
+        (root/'sy_render_last_preview_error.json').write_text(json.dumps(payload), encoding='utf8')
+    except Exception:
+        pass
+
+
 def tr(text):
     return bpy.app.translations.pgettext_iface(text, 'SY_RENDER')
 
@@ -171,14 +199,22 @@ def show_status(engine, region):
     shown = engine._drawn
     if engine._error:
         text = tr('Preview error') + '  ' + tr(engine._error.strip().splitlines()[-1][:80])
+    elif state and not state.last:
+        text = tr(state.phase) + '   %ds' % int(now() - state.started)
+        if now()-state.started > 45:
+            text += '    ' + tr('Check cache or refresh SY scene')
+        if shown:
+            text += '    ' + tr('Previous image')
     elif state and state.reload_at:
         text = tr('Syncing scene')
-    elif not shown:
+    elif not shown or not state:
         text = tr('Starting SY preview')
     else:
         text = f"{tr('Frame')} {shown['frame']}   {shown['samples']}/{shown['target']} {tr('Samples')}"
         if shown['id'] != state.id:
             text += '   ' + tr('Updating')
+    if state and state.has_geometry is False and not state.reload_at:
+        text += '    ' + tr('No visible geometry in this view layer')
     if state and state.warning:
         text += '    ' + tr(state.warning[0]) + '  ' + state.warning[1]
     blf.size(0, 13)

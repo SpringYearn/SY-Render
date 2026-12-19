@@ -60,6 +60,10 @@ def apply_delta(change):
                             'diffuse_factor', 'specular_factor', 'volume_factor', 'spread'):
                 raise ValueError('Unexpected light property')
             setattr(light, attr, val)
+    elif kind == 'world':
+        bg = bpy.data.worlds[name].node_tree.nodes[values['node']]
+        bg.inputs['Color'].default_value = values['color']
+        bg.inputs['Strength'].default_value = values['strength']
     elif kind == 'materials':
         tree = bpy.data.materials[name].node_tree
         for node, index, value in values:
@@ -154,6 +158,7 @@ def camera_frame(scene, layer, cmd, view, proj, samples):
 
 
 def draw_loop():
+    wire.send(channel, {"phase": "Preparing view"}, wire.PHASE)
     c = bpy.context
     scene = bpy.data.scenes[request['scene']]
     c.window.scene = scene
@@ -170,6 +175,9 @@ def draw_loop():
     off = images = None
     seq = serial = 0
     previous = {}
+    # Changes may be applied just as a newer request pre-empts the draw.
+    # Keep the pending graph update until a real pass consumes it.
+    update = True
     latency = .025
     kernel, parent = watch_parent()
     try:
@@ -190,22 +198,37 @@ def draw_loop():
                 images = wire.Images(cmd['buffer'], cmd['size'])
                 w, h = images.size
                 off = gpu.types.GPUOffScreen(w, h, format='RGBA16F')
+            if cmd.get('complete'):
+                # Exact host hit. Keep the previous worker state until a real
+                # draw needs it. Revisions and snapshots are still checked.
+                continue
             if c.view_layer.name != cmd['layer']:
+                update = True
                 c.window.view_layer = scene.view_layers[cmd['layer']]
             if (scene.frame_current, scene.frame_subframe) != (cmd['frame'], cmd['sub']):
+                update = True
                 scene.frame_set(cmd['frame'], subframe=cmd['sub'])
             if cmd['revision'] != previous.get('revision'):
-                for delta in cmd['changes']:
-                    apply_delta(delta)
+                old = {(k, n): v for k, n, v in previous.get('changes', ())}
+                for kind, name, change in cmd['changes']:
+                    if old.get((kind, name)) != change:
+                        apply_delta((kind, name, change))
+                        update = True
             for key, value in cmd['settings'].items():
                 if key != 'viewport_samples' and getattr(scene.sy_render, key) != value:
                     setattr(scene.sy_render, key, value)
+                    update = True
             view, proj = Matrix(cmd['view']), Matrix(cmd['proj'])
-            space.clip_start, space.clip_end = cmd['clip']
-            space.lens = cmd['lens']
+            if cmd['clip'] != previous.get('clip'):
+                space.clip_start, space.clip_end = cmd['clip']
+            if cmd['lens'] != previous.get('lens'):
+                space.lens = cmd['lens']
             previous = cmd
             stages = wire.stages(cmd['samples'], cmd['drop'], latency, cmd['cadence'])
+            ready = since
             for idx, (samples, target, delay) in enumerate(stages):
+                if samples <= cmd.get('reuse', 0) and idx < len(stages)-1:
+                    continue
                 # Do not start a long refinement immediately after an expensive
                 # first image. Give the host a chance to display it and seek.
                 if idx == 1:
@@ -220,22 +243,51 @@ def draw_loop():
                 # interval, use that time for the final native pass instead.
                 if 1 < samples == target < cmd['samples'] and now()-since + samples*latency > .22:
                     continue
-                if scene.sy_render.viewport_samples != samples:
+                # Checkpoints are rendered from scratch. When even the small
+                # checkpoint would finish after the settle threshold, spend
+                # the time on the original full pass. Never change the first
+                # image's shading, output size or final number of samples.
+                if 0 < idx < len(stages)-1 and samples*latency > .22:
+                    continue
+                motion = samples == 1 and idx < len(stages)-1 and not update
+                if not motion and (scene.sy_render.viewport_samples != samples or
+                                   (idx and samples == cmd['samples'])):
                     scene.sy_render.viewport_samples = samples
-                c.view_layer.update()
+                    update = True
+                if update:
+                    c.view_layer.update()
+                    update = False
                 start = now()
                 if serial == 0:
+                    wire.send(channel, {"phase": "Rendering first image"}, wire.PHASE)
                     print("SY first draw", w,h,samples, flush=True)
                 serial += 1
                 lens = bool(cmd.get('optics') and idx == len(stages)-1
                             and cmd['optics']['type'] in ('PERSP','ORTHO'))
                 if lens:
                     data = camera_frame(scene, c.view_layer, cmd, view, proj, samples)
+                    update = True
                     drawn = read = now()
                     images.put(serial, data)
                 else:
-                    off.draw_view3d(scene, c.view_layer, space, region, view, proj,
-                                    do_color_management=False, draw_background=True)
+                    # Isolated runtime only. The native viewport reads the
+                    # evaluated scene's ID property. A normal RNA setter tags
+                    # every object, refitting the BVH even for a camera move.
+                    group = c.evaluated_depsgraph_get().scene_eval.get('sy_render') if motion else None
+                    if group is not None and 'viewport_samples' in group:
+                        prior = group['viewport_samples']
+                        group['viewport_samples'] = samples
+                    else:
+                        group = None
+                        if motion and scene.sy_render.viewport_samples != samples:
+                            scene.sy_render.viewport_samples = samples
+                            c.view_layer.update()
+                    try:
+                        off.draw_view3d(scene, c.view_layer, space, region, view, proj,
+                                        do_color_management=False, draw_background=True)
+                    finally:
+                        if group is not None:
+                            group['viewport_samples'] = prior
                     drawn = now()
                     with off.bind():
                         data = gpu.state.active_framebuffer_get().read_color(0, 0, w,h,4,0,'FLOAT')
@@ -274,7 +326,13 @@ def main():
         bpy.ops.wm.quit_blender()
 
 
-hide()
-bpy.ops.wm.open_mainfile(filepath=str(next(folder.glob('*.blend'))),
-                         load_ui=False, use_scripts=False)
-bpy.app.timers.register(main, first_interval=.02)
+try:
+    wire.send(channel, {"phase": "Loading scene"}, wire.PHASE)
+    hide()
+    bpy.ops.wm.open_mainfile(filepath=str(next(folder.glob('*.blend'))),
+                             load_ui=False, use_scripts=False)
+    bpy.app.timers.register(main, first_interval=.02)
+except Exception:
+    wire.send(channel, {'error': traceback.format_exc()[-1400:]}, wire.REPLY)
+    channel.close()
+    raise

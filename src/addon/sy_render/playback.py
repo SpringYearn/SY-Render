@@ -34,7 +34,7 @@ def advance():
             _step = None
             return None
         shown = e._drawn
-        if (engine.now() >= earliest and shown and not e._live.reload_at
+        if (engine.now() >= earliest and shown and shown is e._live.last and not e._live.reload_at
                 and shown['id'] == e._live.id and shown['frame'] == scene.frame_current
                 and shown['sub'] == scene.frame_subframe):
             first, last = ((scene.frame_preview_start, scene.frame_preview_end)
@@ -90,7 +90,7 @@ class SY_OT_resync(bpy.types.Operator):
         stop()
         for e in list(engine.ENGINES):
             if e._live:
-                e._live.reset()
+                e._live.reset(force=True)
             e._retry = 0
         for area in context.screen.areas:
             if area.type == 'VIEW_3D':

@@ -3,7 +3,7 @@
 import bpy, os, traceback, time, threading
 from pathlib import Path
 root=Path(os.environ['SY_TEST_ROOT'])
-assert Path(bpy.utils.user_resource('SCRIPTS')).resolve().is_relative_to(root/'qa')
+assert Path(bpy.utils.user_resource('SCRIPTS')).resolve().is_relative_to(root/'qa21')
 if os.environ.get('SY_DEV_TEST'):
     import sys
     sys.path.insert(0,str(root/'build'))

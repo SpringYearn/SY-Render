@@ -19,7 +19,7 @@ foreach($case in $Cases) {
     $env:SY_SAMPLES='32'
     $env:SY_DURATION='4'
     $processArgs=@('--factory-startup','--disable-autoexec','--no-window-focus','--gpu-backend','opengl','-p','-24000','-24000','1551','843','--python-exit-code','1','--python',('"' + (Join-Path $PSScriptRoot 'viewport.py') + '"'))
-    $log=Join-Path $Root ('qa\'+$env:SY_LABEL)
+    $log=Join-Path $Root ('qa21\'+$env:SY_LABEL)
     Write-Output "Starting $case"
     $proc=Start-Process -FilePath $Blender -WindowStyle Hidden -WorkingDirectory $Root -ArgumentList $processArgs -RedirectStandardOutput ($log+'.log') -RedirectStandardError ($log+'.err') -PassThru
     $proc.WaitForExit()

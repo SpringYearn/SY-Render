@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """State per RenderEngine / viewport. Only the Blender main thread touches RNA."""
+from collections import OrderedDict
 import os
 import re
 from pathlib import Path
@@ -48,6 +49,25 @@ def inputs(mat):
         return None
     signature.extend((l.from_socket.as_pointer(), l.to_socket.as_pointer()) for l in tree.links)
     return signature, pins
+
+
+def simple_world(world):
+    """Handle the plain Background -> World Output graph, not arbitrary world shaders."""
+    if (not world or world.library or world.animation_data or not world.use_nodes
+            or not world.node_tree or world.node_tree.animation_data):
+        return None
+    tree = world.node_tree
+    if len(tree.nodes) != 2 or len(tree.links) != 1:
+        return None
+    link = tree.links[0]
+    bg, out = link.from_node, link.to_node
+    if (bg.type != 'BACKGROUND' or out.type != 'OUTPUT_WORLD' or bg.mute or out.mute
+            or link.is_muted or not link.is_valid or link.to_socket != out.inputs['Surface']):
+        return None
+    signature = (world.as_pointer(), world.name, tree.as_pointer(), bg.name, out.name,
+                 out.target, tuple(world.color), world.use_sun_shadow if hasattr(world, 'use_sun_shadow') else None)
+    return signature, dict(node=bg.name, color=list(bg.inputs['Color'].default_value),
+                           strength=bg.inputs['Strength'].default_value)
 
 
 def volume_path(volume, current):
@@ -102,6 +122,38 @@ def settings(scene):
                       if x.identifier not in ('name', 'rna_type', 'motion_drop', 'follow_final')))
 
 
+def has_geometry(layer, space):
+    for obj in layer.objects:
+        if obj.type in {'CAMERA', 'LIGHT', 'EMPTY', 'SPEAKER', 'LIGHT_PROBE', 'ARMATURE', 'LATTICE'} and not obj.is_instancer:
+            continue
+        if obj.visible_get(view_layer=layer, viewport=space):
+            return True
+    return False
+
+
+class PoseCache:
+    """Same snapshot and exact matrices only. No warping, blending or downscaling."""
+    def __init__(self):
+        self.entries = OrderedDict()
+        self.bytes = 0
+
+    def put(self, key, meta, data):
+        if key is None or data.nbytes > 128 * 1024**2:
+            return
+        old = self.entries.pop(key, None)
+        if old:
+            self.bytes -= old[1].nbytes
+        self.entries[key] = (meta.copy(), data)
+        self.bytes += data.nbytes
+        while len(self.entries) > 16 or self.bytes > 128 * 1024**2:
+            self.bytes -= self.entries.popitem(last=False)[1].nbytes
+
+    def get(self, key):
+        if key in self.entries:
+            self.entries.move_to_end(key)
+            return self.entries[key]
+
+
 class Preview:
     def __init__(self, scene):
         self.uid = uuid4().hex
@@ -109,6 +161,13 @@ class Preview:
         self.last = self.key = None
         self.id = self.seq = self.revision = 0
         self.sent = 0.0
+        self.started = self.redrawn = now()
+        self.phase = 'Starting SY preview'
+        self.has_geometry = None
+        self.forced = False
+        self.scene_id = scene.as_pointer()
+        self.cache = PoseCache()
+        self.replay = self.pose = self.epoch = None
         self.changes = {}
         self.reload_at = 0
         self.scene = scene.name
@@ -121,6 +180,8 @@ class Preview:
         self.materials = {m.name: inputs(m) for m in bpy.data.materials if m.users and not m.library}
         self.trees = {m.node_tree.as_pointer(): m.name for m in bpy.data.materials
                       if m.use_nodes and m.node_tree and not m.library}
+        self.world_id = scene.world.as_pointer() if scene.world else 0
+        self.world = simple_world(scene.world)
         self.objects = {o.name: o.as_pointer() for o in scene.objects}
         self.lights = {l.name: l.type for l in bpy.data.lights}
         try:
@@ -146,20 +207,51 @@ class Preview:
             self.channel.close()
             self.channel = None
 
-    def reset(self):
-        self.reload_at = now() + .18
+    def reset(self, force=False):
+        # Repeated dependency graph tags must not kill the first render forever.
+        self.cache = PoseCache()
+        self.replay = self.pose = None
+        t = now()
+        if force:
+            self.forced = True
+            self.reload_at = t
+        elif not self.forced:
+            if not self.reload_at:
+                self.deadline = t + 1.0
+            self.reload_at = min(self.deadline, t + .26)
+
+    def reload_due(self):
+        return self.forced or (self.last is not None and 0 < self.reload_at <= now())
+
+    def heartbeat(self):
+        if self.last is None and now() - self.redrawn > .45:
+            self.redrawn = now()
+            return True
+        return False
 
     def update(self, graph):
         scene = graph.scene_eval.original
         frame = (scene.frame_current, scene.frame_subframe)
-        if scene.name != self.scene or len(scene.objects) != self.count:
-            self.reset()
+        if scene.name != self.scene or scene.as_pointer() != self.scene_id:
+            self.reset(force=True)
+            return
+        if len(scene.objects) != self.count:
+            self.reset(force=self.has_geometry is False and len(scene.objects) > self.count)
             return
         if frame != self.frame:
+            self.cache = PoseCache()
+            self.pose = self.replay = None
             # The worker evaluates the animation and its own disk caches.
             self.frame = frame
             return
         edits, mats = {}, set()
+        # A pure node tree tag on the stock world can repeat indefinitely.
+        # Recheck topology and numeric inputs before suppressing that tag.
+        world = scene.world
+        if (world.as_pointer() if world else 0) != self.world_id:
+            self.reset()
+            return
+        node_world = bool(self.world and world and any(u.id.original == world.node_tree for u in graph.updates))
         shading = any(isinstance(u.id, bpy.types.Material) for u in graph.updates)
         if os.getenv('SY_ADDON_TRACE'):
             print('GRAPH', [(type(u.id).__name__,u.id.name,u.is_updated_geometry,
@@ -167,6 +259,8 @@ class Preview:
         for update in graph.updates:
             item = update.id.original
             name = item.name
+            if isinstance(item, bpy.types.World) and world == item and node_world:
+                continue
             if isinstance(item, bpy.types.Object):
                 if item.library or self.objects.get(name) != item.as_pointer():
                     self.reset()
@@ -184,6 +278,13 @@ class Preview:
                 continue
             elif isinstance(item, bpy.types.Material):
                 mats.add(name)
+            elif isinstance(item, bpy.types.NodeTree) and self.world and item == world.node_tree:
+                current = simple_world(world)
+                if current is None or current[0] != self.world[0]:
+                    self.reset()
+                elif current[1] != self.world[1]:
+                    self.world = current
+                    edits['world', world.name] = current[1]
             elif isinstance(item, bpy.types.NodeTree):
                 owner = self.trees.get(item.as_pointer())
                 if owner:
@@ -233,25 +334,48 @@ class Preview:
                     optics=optics, view=matrix(rv.view_matrix), proj=matrix(rv.window_matrix), size=size,
                     lens=sv.lens, clip=[sv.clip_start, sv.clip_end], revision=self.revision,
                     samples=samples, drop=p.motion_drop, settings=config)
-        if view == self.key or self.reload_at:
+        if self.has_geometry is None or (self.key and self.key['layer'] != view['layer']):
+            self.has_geometry = has_geometry(context.view_layer, sv)
+        if view == self.key or (self.reload_at and self.key is not None):
             return
         if not self.images or size != self.images.size:
             if self.images:
                 self.images.close()
             self.images = wire.Images(uuid4().hex, size)
+        # Invalidate on changes to the scene, settings, optics, layer, time or
+        # region. Only a camera move *within* this epoch can reuse pixels.
+        epoch = {k: v for k, v in view.items() if k not in ('view', 'proj')}
+        if epoch != self.epoch:
+            self.epoch = epoch
+            self.cache = PoseCache()
+        self.pose = None if (playing or self.reload_at or self.warning) else (
+            tuple(map(tuple, view['view'])), tuple(map(tuple, view['proj'])))
         self.key = view
         self.id += 1
         self.frame = view['frame'], view['sub']
         start = now()
         cadence = min(.2, start - self.sent)
         self.sent = start
+        self.replay = None
+        hit = self.cache.get(self.pose)
+        if hit:
+            meta, pixels = hit
+            self.replay = (dict(meta, id=self.id, sent=start, ready=start, cached=True,
+                                gpu=0, read=0, transfer=0, serial=None), pixels)
         try:
             wire.send(self.channel, dict(**view, id=self.id, buffer=self.images.uid, sent=start,
-                      cadence=cadence, changes=[(kind, name, val) for (kind, name), val in self.changes.items()]))
+                      cadence=cadence, reuse=hit[0]['samples'] if hit else 0,
+                      complete=bool(hit and hit[0]['final']), changes=[(kind, name, val) for (kind, name), val in self.changes.items()]))
         except OverflowError:
-            self.reset()
+            self.reset(force=True)
 
     def receive(self, playing=False):
+        phase = wire.get(self.channel, wire.PHASE)
+        if phase:
+            self.phase = phase[1]['phase']
+        if self.replay and self.job.poll() is None:
+            result, self.replay = self.replay, None
+            return result
         result = wire.get(self.channel, wire.REPLY, self.seq)
         if result:
             self.seq, meta = result
@@ -264,12 +388,20 @@ class Preview:
                          (meta['frame'] != self.frame[0] or meta['sub'] != self.frame[1]
                           or now()-self.sent > .065))):
                 return None
-            if self.reload_at or meta['buffer'] != self.images.uid:
+            if (self.reload_at and not playing and
+                    (meta['frame'], meta['sub']) != self.frame):
+                self.forced = True
+                return None
+            if meta['buffer'] != self.images.uid:
                 return None
             if self.last and self.last['id'] > meta['id']:
                 return None
             pixels = self.images.read(meta['serial'])
             if pixels is not None:
+                # A lagging image can be displayed during navigation but must
+                # never be stored under the current pose.
+                if not late and not self.reload_at and (meta['samples'] == 1 or meta['final']):
+                    self.cache.put(self.pose, meta, pixels)
                 return meta, pixels
         if self.job.poll() is not None:
             with (self.job.folder / 'worker.log').open('rb') as f:
@@ -280,5 +412,5 @@ class Preview:
         return None
 
     def dirty(self):
-        return (self.reload_at and now() >= self.reload_at or self.job.poll() is not None
+        return (self.reload_due() or self.heartbeat() or self.job.poll() is not None
                 or wire.WORD.unpack_from(self.channel, wire.REPLY)[0] != self.seq)

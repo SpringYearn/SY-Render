@@ -103,6 +103,14 @@ def setup(kind, directory):
         main = form('Hero', (-.47,0,1.12), (1,1,1.12), mat)
         form('Lens', (.61,-.35,.79), (.75,.48,.78), surface('Tint', (1,.73,.29),.13,0,1))
         form('Gold', (.45,1.1,.91), (.85,.85,.85), surface('Gold',(.8,.42,.09),.2,.98))
+    elif kind == 'large':
+        main = form('Hero', (0,0,1.2), (1,1,1.2), surface('Bronze',(.63,.29,.08),.26,.83))
+        # 2,048 linked copies of a 1,840-triangle mesh, independent transforms.
+        for i in range(2048):
+            obj = main.copy()
+            s.collection.objects.link(obj)
+            obj.location = (((i % 64)-31.5)*.63, 1.6 + (i//64)*.68, .1)
+            obj.scale = (.25,.25, .45+.36*math.sin(i*2.03))
     else:
         main = form('Hero', (-1.32,.3,.52), (.47,.47,.52), floor)
         path = Path(directory) / 'vdb'

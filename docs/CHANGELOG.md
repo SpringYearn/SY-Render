@@ -1,3 +1,13 @@
+# 0.2.1 preview
+
+2026-12-19. Based on the 0.2.0 interactive add-on at c1a46b2. The runtime, native source patch, final worker and shipped lighting algorithms are unchanged.
+
+- Coalesce dependency graph invalidations. Let the first draw finish and identify stale content during a same-frame snapshot replacement. Force refresh remains available. Track simple World Background color and strength directly.
+- Report worker phase and elapsed time in English, Traditional Chinese and Simplified Chinese. Explain the empty-view-layer case and preserve a short sanitized diagnostic on an exception.
+- Avoid repeated object invalidation on motion in the isolated worker. For expensive native passes, skip redundant intermediate batches and refine straight to the selected full sample count. Restore normal updates for a settled draw.
+- Cache exact matching views in a bounded in-memory store per viewport. Invalidate on scene deltas, frame and configuration changes. No motion warping or image downscaling.
+- Add regression tests for graph storms, exact revisits, camera DOF, large scenes, volumes and paired 64-sample results. Include two original samples and the measured limits in the release folder.
+
 # 0.2.0 preview
 
 Based on v0.1.2 at f48e57e. The bundled Blender 4.5.5 SY core is unchanged.

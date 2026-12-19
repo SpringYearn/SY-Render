@@ -1,0 +1,80 @@
+{
+  "kind": "glass",
+  "version": [
+    0,
+    2,
+    1
+  ],
+  "mode": "package",
+  "full": true,
+  "size": [
+    783,
+    579
+  ],
+  "results": [
+    {
+      "step": -1,
+      "seconds": 6.198444899986498,
+      "cached": false,
+      "samples": 32,
+      "final": true
+    },
+    {
+      "step": 0,
+      "seconds": 0.9194776999647729,
+      "cached": false,
+      "samples": 32,
+      "final": true,
+      "sha256": "60636d174bfee02bae9b19e880098a53e2609ff2e4fb36523f48ada5f01b5ce2"
+    },
+    {
+      "step": 1,
+      "seconds": 0.9619054999784566,
+      "cached": false,
+      "samples": 32,
+      "final": true,
+      "sha256": "f7f7b7d69d2267f388741ffec83072c64e333a64b86cf28ee4642a2d4a133c40"
+    },
+    {
+      "step": 2,
+      "seconds": 0.9824177999980748,
+      "cached": false,
+      "samples": 32,
+      "final": true,
+      "sha256": "9ae1dd96163ff462a7010215ddb582b1ccec486b5b8b1ea2ba7902be17ca475f"
+    },
+    {
+      "step": 3,
+      "seconds": 0.008768700005020946,
+      "cached": true,
+      "samples": 32,
+      "final": true,
+      "sha256": "60636d174bfee02bae9b19e880098a53e2609ff2e4fb36523f48ada5f01b5ce2"
+    },
+    {
+      "step": 4,
+      "seconds": 0.008837200002744794,
+      "cached": true,
+      "samples": 32,
+      "final": true,
+      "sha256": "f7f7b7d69d2267f388741ffec83072c64e333a64b86cf28ee4642a2d4a133c40"
+    },
+    {
+      "step": 5,
+      "seconds": 0.010108400019817054,
+      "cached": true,
+      "samples": 32,
+      "final": true,
+      "sha256": "9ae1dd96163ff462a7010215ddb582b1ccec486b5b8b1ea2ba7902be17ca475f"
+    },
+    {
+      "step": 6,
+      "seconds": 1.1228979000006802,
+      "cached": false,
+      "samples": 32,
+      "final": true,
+      "sha256": "7b9a819973cfeefe5beae2636133204b9fba077969f47ceb09eafbc96c3ea005"
+    }
+  ],
+  "errors": []
+}

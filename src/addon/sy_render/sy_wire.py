@@ -11,6 +11,7 @@ import struct
 
 REPLY = 2 * 1024 * 1024
 PAGE = 8192
+PHASE = REPLY + PAGE
 HEADER = struct.Struct('<II')
 WORD = struct.Struct('<I')
 
@@ -20,7 +21,7 @@ def shared(name, size):
 
 
 def control(uid):
-    return shared(uid, REPLY + PAGE)
+    return shared(uid, PHASE + PAGE)
 
 
 def send(buf, message, offset=0):

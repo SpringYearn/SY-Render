@@ -1,0 +1,352 @@
+{
+  "timings": {
+    "large": {
+      "runs": {
+        "v020_large_b": {
+          "fps": 1.75,
+          "count": 7,
+          "seconds": 4.0,
+          "input": 137,
+          "latency": [
+            464.43459996953607,
+            1509.2588500119737
+          ],
+          "peak": 3396,
+          "first": 12.220492699998431,
+          "settle": 13.815105199988466
+        },
+        "v020_large_c": {
+          "fps": 0.75,
+          "count": 3,
+          "seconds": 4.0,
+          "input": 129,
+          "latency": [
+            822.8411999880336,
+            2445.099569990998
+          ],
+          "peak": 3548,
+          "first": 14.712983399978839,
+          "settle": 16.05844580003759
+        },
+        "package_large_c": {
+          "fps": 2.5,
+          "count": 10,
+          "seconds": 4.0,
+          "input": 71,
+          "latency": [
+            513.9247000042815,
+            632.6441999786765
+          ],
+          "peak": 3548,
+          "first": 14.923081200046,
+          "settle": 12.373518600012176
+        },
+        "eevee_large_b": {
+          "fps": 34.75,
+          "count": 139,
+          "seconds": 4.0,
+          "input": 139,
+          "latency": [
+            9.847800014540553,
+            16.202159970998764
+          ],
+          "peak": 2692
+        },
+        "eevee_large_c": {
+          "fps": 32.75,
+          "count": 131,
+          "seconds": 4.0,
+          "input": 131,
+          "latency": [
+            9.756699961144477,
+            11.76624998333864
+          ],
+          "peak": 2974
+        }
+      },
+      "comparison": {
+        "warm": {
+          "values": 3686400,
+          "changed": 71447,
+          "mean": 1.640325990592828e-06,
+          "max": 0.015625
+        },
+        "settle": {
+          "values": 3686400,
+          "changed": 76121,
+          "mean": 2.5495180580037413e-06,
+          "max": 0.0078125
+        }
+      },
+      "first_ms": 391.7424000101164,
+      "repeat_ms": 25.43320000404492
+    },
+    "fog": {
+      "runs": {
+        "v020_fog_b": {
+          "fps": 4.25,
+          "count": 17,
+          "seconds": 4.0,
+          "input": 75,
+          "latency": [
+            312.0399999897927,
+            849.4768800097517
+          ],
+          "peak": 3181,
+          "first": 6.962447999976575,
+          "settle": 7.379014300007839
+        },
+        "v020_fog_c": {
+          "fps": 4.5,
+          "count": 18,
+          "seconds": 4.0,
+          "input": 95,
+          "latency": [
+            320.93534999876283,
+            405.8637650188757
+          ],
+          "peak": 3083,
+          "first": 5.661015799967572,
+          "settle": 7.222469899978023
+        },
+        "package_fog_c": {
+          "fps": 4.5,
+          "count": 18,
+          "seconds": 4.0,
+          "input": 84,
+          "latency": [
+            319.95025000651367,
+            388.24690997134894
+          ],
+          "peak": 3085,
+          "first": 6.101143400010187,
+          "settle": 6.578553600003943
+        },
+        "eevee_fog_b": {
+          "fps": 60.5,
+          "count": 242,
+          "seconds": 4.0,
+          "input": 242,
+          "latency": [
+            5.215150013100356,
+            6.862510027713141
+          ],
+          "peak": 2729
+        },
+        "eevee_fog_c": {
+          "fps": 60.5,
+          "count": 242,
+          "seconds": 4.0,
+          "input": 242,
+          "latency": [
+            5.494099983479828,
+            6.937309980276041
+          ],
+          "peak": 3021
+        }
+      },
+      "comparison": {
+        "warm": {
+          "values": 3686400,
+          "changed": 1518,
+          "mean": 4.3817692585435e-08,
+          "max": 0.0009765625
+        },
+        "settle": {
+          "values": 3686400,
+          "changed": 16210,
+          "mean": 1.129492517293329e-07,
+          "max": 0.000579833984375
+        }
+      },
+      "first_ms": 267.5273999921046,
+      "repeat_ms": 17.359650024445727
+    }
+  },
+  "final": {
+    "glass": {
+      "compare": {
+        "values": 648000,
+        "changed": 0,
+        "mean": 0.0,
+        "max": 0.0
+      },
+      "glass_64_base": {
+        "tag": "base",
+        "scene": "glass_64",
+        "size": [
+          480,
+          270
+        ],
+        "channels": [
+          "ViewLayer.Combined.R",
+          "ViewLayer.Combined.G",
+          "ViewLayer.Combined.B",
+          "ViewLayer.Combined.A",
+          "ViewLayer.Depth.Z"
+        ],
+        "native": 3.1560000000172295,
+        "total": 4.474274400039576,
+        "read": 0.007847500033676624,
+        "hash": "edd9db095382af85d77ffc7eab2bfc409cfd7cbac0275578c5a6614a74cb205d"
+      },
+      "glass_64_new": {
+        "tag": "new",
+        "scene": "glass_64",
+        "size": [
+          480,
+          270
+        ],
+        "channels": [
+          "ViewLayer.Combined.R",
+          "ViewLayer.Combined.G",
+          "ViewLayer.Combined.B",
+          "ViewLayer.Combined.A",
+          "ViewLayer.Depth.Z"
+        ],
+        "native": 3.0780000000377186,
+        "total": 4.494238299957942,
+        "read": 0.010661999986041337,
+        "hash": "edd9db095382af85d77ffc7eab2bfc409cfd7cbac0275578c5a6614a74cb205d"
+      }
+    },
+    "portrait": {
+      "compare": {
+        "values": 648000,
+        "changed": 0,
+        "mean": 0.0,
+        "max": 0.0
+      },
+      "portrait_64_base": {
+        "tag": "base",
+        "scene": "portrait_64",
+        "size": [
+          480,
+          270
+        ],
+        "channels": [
+          "ViewLayer.Combined.R",
+          "ViewLayer.Combined.G",
+          "ViewLayer.Combined.B",
+          "ViewLayer.Combined.A",
+          "ViewLayer.Depth.Z"
+        ],
+        "native": 3.4070000000065193,
+        "total": 8.681121899979189,
+        "read": 0.015159400005359203,
+        "hash": "9bbe448644737bf627d12e235e34f840c193203f89c36966a0122d9964ee1369"
+      },
+      "portrait_64_new": {
+        "tag": "new",
+        "scene": "portrait_64",
+        "size": [
+          480,
+          270
+        ],
+        "channels": [
+          "ViewLayer.Combined.R",
+          "ViewLayer.Combined.G",
+          "ViewLayer.Combined.B",
+          "ViewLayer.Combined.A",
+          "ViewLayer.Depth.Z"
+        ],
+        "native": 3.3439999999827705,
+        "total": 11.330231600033585,
+        "read": 0.012394100020173937,
+        "hash": "9bbe448644737bf627d12e235e34f840c193203f89c36966a0122d9964ee1369"
+      }
+    },
+    "fire": {
+      "compare": {
+        "values": 648000,
+        "changed": 0,
+        "mean": 0.0,
+        "max": 0.0
+      },
+      "fire_64_base": {
+        "tag": "base",
+        "scene": "fire_64",
+        "size": [
+          480,
+          270
+        ],
+        "channels": [
+          "ViewLayer.Combined.R",
+          "ViewLayer.Combined.G",
+          "ViewLayer.Combined.B",
+          "ViewLayer.Combined.A",
+          "ViewLayer.Depth.Z"
+        ],
+        "native": 3.375,
+        "total": 4.846439500048291,
+        "read": 0.00913560000481084,
+        "hash": "777420c22b14730f02e439a6ca5669a1cb59dc118eedc52e5b8716e7a67d2910"
+      },
+      "fire_64_new": {
+        "tag": "new",
+        "scene": "fire_64",
+        "size": [
+          480,
+          270
+        ],
+        "channels": [
+          "ViewLayer.Combined.R",
+          "ViewLayer.Combined.G",
+          "ViewLayer.Combined.B",
+          "ViewLayer.Combined.A",
+          "ViewLayer.Depth.Z"
+        ],
+        "native": 3.3439999999827705,
+        "total": 4.900449500011746,
+        "read": 0.007355000008828938,
+        "hash": "777420c22b14730f02e439a6ca5669a1cb59dc118eedc52e5b8716e7a67d2910"
+      }
+    },
+    "fog": {
+      "compare": {
+        "values": 648000,
+        "changed": 0,
+        "mean": 0.0,
+        "max": 0.0
+      },
+      "fog_64_base": {
+        "tag": "base",
+        "scene": "fog_64",
+        "size": [
+          480,
+          270
+        ],
+        "channels": [
+          "ViewLayer.Combined.R",
+          "ViewLayer.Combined.G",
+          "ViewLayer.Combined.B",
+          "ViewLayer.Combined.A",
+          "ViewLayer.Depth.Z"
+        ],
+        "native": 7.375,
+        "total": 8.942543999990448,
+        "read": 0.009207200026139617,
+        "hash": "5b2ae97f269c27154d810809921f35bd2e4d9895b006fbc06002bf4fe262f5be"
+      },
+      "fog_64_new": {
+        "tag": "new",
+        "scene": "fog_64",
+        "size": [
+          480,
+          270
+        ],
+        "channels": [
+          "ViewLayer.Combined.R",
+          "ViewLayer.Combined.G",
+          "ViewLayer.Combined.B",
+          "ViewLayer.Combined.A",
+          "ViewLayer.Depth.Z"
+        ],
+        "native": 7.327999999979511,
+        "total": 8.961642600013874,
+        "read": 0.011238400009460747,
+        "hash": "5b2ae97f269c27154d810809921f35bd2e4d9895b006fbc06002bf4fe262f5be"
+      }
+    }
+  }
+}

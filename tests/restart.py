@@ -9,11 +9,11 @@ from sy_render import engine, backend, preview
 root=Path(os.environ['SY_TEST_ROOT'])
 sys.path.insert(0,str(Path(__file__).parent))
 from scenes import setup
-assert Path(sy.__file__).resolve().is_relative_to(root/'qa')
-assert sy.bl_info['version']==(0,2,0)
+assert Path(sy.__file__).resolve().is_relative_to(root/'qa21')
+assert sy.bl_info['version']==(0,2,1)
 print('RESTARTED',sy.__file__,flush=True)
 c=bpy.context
-s=setup('fire',root/'qa')
+s=setup('fire',root/'qa21')
 s.render.engine='SY_RENDER'
 bpy.ops.render.sy_render_preset(preset='CINEMATIC')
 s.view_layers[0].use_pass_z=True
@@ -27,7 +27,7 @@ volume=s.objects['Plume'].data
 orig=volume.filepath
 assert not preview.cache_warning(s)
 assert preview.volume_path(volume,3).name=='plume_0003.vdb'
-volume.filepath=str(root/'qa'/'vdb'/'nonexistent_0001.vdb')
+volume.filepath=str(root/'qa21'/'vdb'/'nonexistent_0001.vdb')
 warn=preview.cache_warning(s)
 assert warn and '0003' in warn[1],warn
 volume.filepath=orig
@@ -49,7 +49,7 @@ def capture(job):
     img=oiio.ImageInput.open(str(job.folder/'result.exr'))
     array=img.read_image()
     img.close()
-    base=np.load(root/'qa'/'fire_64_base.npy')
+    base=np.load(root/'qa21'/'fire_64_base.npy')
     print('F12',data['size'],data['settings']['render_samples'],data['settings']['volume_tile_size'],np.max(abs(array-base)),flush=True)
     outputs.append(array.copy())
     print('DIFF',np.count_nonzero(array!=base),float(np.mean(np.abs(array-base))),flush=True)

@@ -15,14 +15,19 @@ from scenes import setup
 mode = os.environ.get('SY_MODE', 'new')
 kind = os.environ.get('SY_SCENE', 'glass')
 label = os.environ.get('SY_LABEL', 'run')
-dst = root/'qa'/label
-if mode == 'base':
+dst = root/'qa21'/label
+if mode=='package':
+    sys.path.insert(0,str(root/'qa21'/'zip-profile'/'scripts'/'addons'))
+elif mode in ('base','v020'):
     sys.path.insert(0,str(Path(os.environ['SY_BASELINE']).parent))
 elif mode != 'installed':
     sys.path.insert(0,str(root/'build'))
 import sy_render
 from sy_render import engine
 if mode != 'installed':
+    if mode == 'package':
+        assert sy_render.bl_info['version']==(0,2,1)
+        print('Testing',sy_render.__file__,flush=True)
     if mode not in ('eevee','base'):
         original_draw = engine.SYRenderEngine.view_draw
         def read_frame(self,context,graph):
@@ -34,14 +39,15 @@ if mode != 'installed':
         engine.SYRenderEngine.view_draw = read_frame
     sy_render.register()
 else:
-    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,0)
+    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,1)
 c = bpy.context
-s = setup(kind, root/'qa')
+s = setup(kind, root/'qa21')
 s.render.engine = 'SY_RENDER'
 bpy.ops.render.sy_render_preset(preset='CINEMATIC')
 s.sy_render.viewport_samples = int(os.getenv('SY_SAMPLES','32'))
 if mode == 'eevee':
     s.render.engine = 'BLENDER_EEVEE_NEXT'
+    s.eevee.volumetric_tile_size = str(s.sy_render.volume_tile_size_viewport)
     s.eevee.taa_samples = s.sy_render.viewport_samples
 elif mode != 'base':
     s.sy_render.motion_drop = int(os.getenv('SY_DROP','25'))
@@ -102,7 +108,7 @@ def post():
         return
     t=now()
     if mode=='eevee':
-        if not initial and t-start>1:
+        if not initial and t-start>4:
             initial=True
         if state=='move' and poses and len(poses)!=last:
             last=len(poses)
@@ -127,6 +133,9 @@ def post():
         return
     last=e._drawn
     initial=True
+    if last['final'] and state in ('warm','settle') and last['sent']>=since and not last.get('cached'):
+        raw=e._live.images.read(last['serial'])
+        if raw is not None:np.save(str(dst)+'_'+state+'_raw.npy',raw)
     data={**last,'present':t,'phase':state,'pid':e._live.job.process.pid,'revision':e._live.revision}
     details.append(data)
     if state=='move' and last['id']!=eid and last['sent']>=since:
@@ -136,9 +145,11 @@ def post():
         shown.append([eid,sent,t,last['samples']])
     if state in ('review','reverse','smooth'):
         frames.append([state,last['frame'],s.frame_current,t])
-    if last['final'] and state in ('warm','settle','material','light','object','seek','camera','resync') and state not in pixel_log:
+    if (last['final'] and last is e._live.last and last['sent'] >= since
+            and state in ('warm','settle','material','light','object','seek','camera','resync')
+            and state not in pixel_log):
         grab(state)
-    if state=='settle' and last['final'] and last['id']==e._live.id:
+    if state=='settle' and last['final'] and last['id']==e._live.id and last['sent']>=since:
         pixel_log['final']=pixel_log.get('settle')
 
 handler=bpy.types.SpaceView3D.draw_handler_add(post,(), 'WINDOW','POST_PIXEL')
@@ -192,6 +203,7 @@ def tick():
                 a.tag_redraw()
         elif state=='move':
             if dt>=duration:
+                rv.view_rotation=Quaternion((0,0,1),duration*.5) @ rot
                 goto('settle')
                 a.tag_redraw()
             else:

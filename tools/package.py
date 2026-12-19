@@ -17,15 +17,15 @@ args = parser.parse_args()
 args.out.mkdir(exist_ok=True,parents=True)
 manifest = json.loads(args.original_manifest.read_text(encoding='utf8'))
 assert manifest['core_commit']=='1d5ee7b6b8e931b98620aa7f852ae451ba32818b'
-assert manifest['version']=='0.1.2'
+assert manifest['version'] in ('0.1.2','0.2.0')
 files = {k:v for k,v in manifest['files'].items() if k.startswith('runtime/')}
 assert len(files)==5446
 assert files['runtime/blender.exe']=='f96ad11c9171f192e1ee2f00a2f7ec259caab17ab752cc7d574cf60c6a51bd17'
-manifest.update(version='0.2.0',source_companion='SOURCE_ONLY_SY_Render_0.2.0.zip + SOURCE_ONLY_SY_Render_0.1.2.zip',files=files)
+manifest.update(version='0.2.1',source_companion='SOURCE_ONLY_SY_Render_0.2.1.zip + SOURCE_ONLY_SY_Render_0.1.2.zip',files=files)
 for p in addon.glob('*.py'):
     compile(p.read_bytes(),str(p),'exec')
-assert ast.literal_eval(ast.parse((addon/'__init__.py').read_text('utf8')).body[0].value)['version']==(0,2,0)
-target = args.out/'SY_Render_0.2.0_Blender_4.5_Windows_x64.zip'
+assert ast.literal_eval(ast.parse((addon/'__init__.py').read_text('utf8')).body[0].value)['version']==(0,2,1)
+target = args.out/'SY_Render_0.2.1_Blender_4.5_Windows_x64.zip'
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 total=0

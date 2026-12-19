@@ -1,0 +1,121 @@
+{
+  "kind": "fog",
+  "version": [
+    0,
+    2,
+    1
+  ],
+  "mode": "package",
+  "full": false,
+  "size": [
+    1280,
+    720
+  ],
+  "results": [
+    {
+      "step": -1,
+      "seconds": 14.18407150002895,
+      "cached": false,
+      "samples": 32,
+      "final": true
+    },
+    {
+      "step": 0,
+      "seconds": 0.29058059997623786,
+      "cached": false,
+      "samples": 1,
+      "final": false
+    },
+    {
+      "step": 1,
+      "seconds": 0.2743660999694839,
+      "cached": false,
+      "samples": 1,
+      "final": false
+    },
+    {
+      "step": 2,
+      "seconds": 0.2759498999803327,
+      "cached": false,
+      "samples": 1,
+      "final": false
+    },
+    {
+      "step": 3,
+      "seconds": 0.25976609997451305,
+      "cached": false,
+      "samples": 1,
+      "final": false
+    },
+    {
+      "step": 4,
+      "seconds": 0.2606887000147253,
+      "cached": false,
+      "samples": 1,
+      "final": false
+    },
+    {
+      "step": 5,
+      "seconds": 0.2446011999854818,
+      "cached": false,
+      "samples": 1,
+      "final": false
+    },
+    {
+      "step": 6,
+      "seconds": 0.01595699996687472,
+      "cached": true,
+      "samples": 1,
+      "final": false,
+      "sha256": "0b11f0604ef6c233eee7dd95fd5e6dc0bf90a17822855c6051f0db6da92a4140"
+    },
+    {
+      "step": 7,
+      "seconds": 0.020804899977520108,
+      "cached": true,
+      "samples": 1,
+      "final": false,
+      "sha256": "b6bb5f7aceb2871ed8628cc8a0f0ed467373ec40b48bca0ac30e13f8eb7f75f5"
+    },
+    {
+      "step": 8,
+      "seconds": 0.01739260001340881,
+      "cached": true,
+      "samples": 1,
+      "final": false,
+      "sha256": "18c53e04da5bf398112e5f831bf08f272dcf59f8192ae78c602dc975ab3a968c"
+    },
+    {
+      "step": 9,
+      "seconds": 0.017326700035482645,
+      "cached": true,
+      "samples": 1,
+      "final": false,
+      "sha256": "850bd724c352cc6fead9e307725b284dc048ac88799a9ddb17b019b49c38f7ce"
+    },
+    {
+      "step": 10,
+      "seconds": 0.018801000027451664,
+      "cached": true,
+      "samples": 1,
+      "final": false,
+      "sha256": "e8e6328e02a9546273f2e3aad5cd4ed2e1754282aa3fde9cb7c6531e4946d07d"
+    },
+    {
+      "step": 11,
+      "seconds": 0.01570769998943433,
+      "cached": true,
+      "samples": 1,
+      "final": false,
+      "sha256": "fb8417e46b0ea7b927590cf65e550cac93e36af023405c076e3a17b092f1c852"
+    },
+    {
+      "step": 12,
+      "seconds": 16.55517130001681,
+      "cached": false,
+      "samples": 32,
+      "final": true
+    }
+  ],
+  "errors": []
+}

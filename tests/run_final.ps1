@@ -12,7 +12,7 @@ $env:SY_CANDIDATE=$Candidate
 foreach($name in @('portrait','glass','fire','fog')) {
     $env:SY_SCENE=$name
     $env:SY_VARIANTS=if($name -in @('glass','fog')){'new base'}else{'base new'}
-    $log=Join-Path $Root ('qa\zip_final_'+$name)
+    $log=Join-Path $Root ('qa21\zip_final_'+$name)
     $procArgs=@('--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',('"' + (Join-Path $PSScriptRoot 'final.py') + '"'))
     $proc=Start-Process -FilePath $Blender -WindowStyle Hidden -WorkingDirectory $Root -ArgumentList $procArgs -RedirectStandardOutput ($log+'.log') -RedirectStandardError ($log+'.err') -PassThru
     $proc.WaitForExit()
