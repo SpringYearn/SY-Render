@@ -13,19 +13,20 @@ parser = argparse.ArgumentParser()
 parser.add_argument('runtime_parent',type=Path)
 parser.add_argument('original_manifest',type=Path)
 parser.add_argument('out',type=Path)
+parser.add_argument('preview_exe',type=Path)
 args = parser.parse_args()
 args.out.mkdir(exist_ok=True,parents=True)
 manifest = json.loads(args.original_manifest.read_text(encoding='utf8'))
 assert manifest['core_commit']=='1d5ee7b6b8e931b98620aa7f852ae451ba32818b'
-assert manifest['version'] in ('0.1.2','0.2.0')
+assert manifest['version'] in ('0.1.2','0.2.0','0.2.1')
 files = {k:v for k,v in manifest['files'].items() if k.startswith('runtime/')}
 assert len(files)==5446
 assert files['runtime/blender.exe']=='f96ad11c9171f192e1ee2f00a2f7ec259caab17ab752cc7d574cf60c6a51bd17'
-manifest.update(version='0.2.1',source_companion='SOURCE_ONLY_SY_Render_0.2.1.zip + SOURCE_ONLY_SY_Render_0.1.2.zip',files=files)
+manifest.update(version='0.2.2',source_companion='SOURCE_ONLY_SY_Render_0.2.2.zip + SOURCE_ONLY_SY_Render_0.1.2.zip',files=files)
 for p in addon.glob('*.py'):
     compile(p.read_bytes(),str(p),'exec')
-assert ast.literal_eval(ast.parse((addon/'__init__.py').read_text('utf8')).body[0].value)['version']==(0,2,1)
-target = args.out/'SY_Render_0.2.1_Blender_4.5_Windows_x64.zip'
+assert ast.literal_eval(ast.parse((addon/'__init__.py').read_text('utf8')).body[0].value)['version']==(0,2,2)
+target = args.out/'SY_Render_0.2.2_Blender_4.5_Windows_x64.zip'
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 total=0
@@ -37,6 +38,13 @@ with ZipFile(target,'w',compression=ZIP_DEFLATED,compresslevel=3) as z:
         assert sha(data)==digest,name
         total+=len(data)
         z.writestr('sy_render/'+name,data)
+    data = args.preview_exe.read_bytes()
+    assert data[:2]==b'MZ' and len(data)>1024**2 and sha(data)!=files['runtime/blender.exe']
+    preview='runtime/sy_preview.exe'
+    manifest['preview_patch_sha256']=sha((repo/'src/native/SY-Render-0.2.2-preview.patch').read_bytes())
+    files[preview]=sha(data)
+    total+=len(data)
+    z.writestr('sy_render/'+preview,data)
     for p in sorted(addon.iterdir()):
         if not p.is_file() or p.suffix not in ('.py','.txt','.md'):
             continue

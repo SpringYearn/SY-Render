@@ -178,7 +178,7 @@ def save_error(state, exc):
     from pathlib import Path
     try:
         root = Path(bpy.utils.user_resource('DATAFILES', create=True))
-        payload = dict(addon='0.2.1', blender=bpy.app.version_string,
+        payload = dict(addon='0.2.2', blender=bpy.app.version_string,
                        type=type(exc).__name__, errno=getattr(exc, 'errno', None),
                        phase=state.phase if state else 'Starting SY preview',
                        seconds=round(now() - state.started, 2) if state else 0,
@@ -201,8 +201,8 @@ def show_status(engine, region):
         text = tr('Preview error') + '  ' + tr(engine._error.strip().splitlines()[-1][:80])
     elif state and not state.last:
         text = tr(state.phase) + '   %ds' % int(now() - state.started)
-        if now()-state.started > 45:
-            text += '    ' + tr('Check cache or refresh SY scene')
+        if now()-state.started > 15 and state.phase == 'Rendering first image':
+            text += '    ' + tr('First use can take longer while shaders compile')
         if shown:
             text += '    ' + tr('Previous image')
     elif state and state.reload_at:
@@ -213,6 +213,10 @@ def show_status(engine, region):
         text = f"{tr('Frame')} {shown['frame']}   {shown['samples']}/{shown['target']} {tr('Samples')}"
         if shown['id'] != state.id:
             text += '   ' + tr('Updating')
+        elif not shown['final'] and state.key:
+            submitted = state.submitting()
+            if submitted > shown['samples']:
+                text += '   ' + tr('Submitted') + ' %d' % submitted
     if state and state.has_geometry is False and not state.reload_at:
         text += '    ' + tr('No visible geometry in this view layer')
     if state and state.warning:

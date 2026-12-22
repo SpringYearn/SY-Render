@@ -15,7 +15,7 @@ def validate_installation():
     if missing:
         raise RuntimeError(
             'SY Render runtime is missing/incomplete. Install the full '
-            'SY_Render_0.2.1_Blender_4.5_Windows_x64.zip, not the corresponding '
+            'SY_Render_0.2.2_Blender_4.5_Windows_x64.zip, not the corresponding '
             'source archive. / 缺少 SY 渲染核心，請安裝完整外掛 ZIP，勿安裝原始碼包。 '
             'Missing: ' + ', '.join(missing)
         )
@@ -34,6 +34,8 @@ class Job:
                        views=[v.name for v in scene.view_layers if v.use])
         # Library export does not change the open filename, image paths or save the user's file.
         self.request = request
+        if viewport and 'uid' in viewport:
+            request['wire_version'] = 22
         (self.folder/'request.json').write_text(json.dumps(request),encoding='utf-8')
         try:
             bpy.data.libraries.write(str(self.scene_file), {scene}, path_remap='ABSOLUTE',
@@ -44,7 +46,14 @@ class Job:
 
     def start(self):
         validate_installation()
+        live = bool(self.request['viewport'] and 'uid' in self.request['viewport'])
         exe = ROOT/'runtime/blender.exe'
+        if live:
+            # This separate executable shares only the packaged libraries.
+            # The original binary and worker are always used for F12.
+            exe = ROOT/'runtime/sy_preview.exe'
+            if not exe.is_file():
+                raise RuntimeError('Missing SY preview core. Reinstall the complete add-on ZIP.')
         env = os.environ.copy()
         for key in list(env):
             if key.startswith('SY_RENDER_') or key.startswith('BLENDER_USER_'): env.pop(key)
@@ -55,7 +64,15 @@ class Job:
         # Isolate Blender recovery and scratch files from the host.
         env['TMP'] = env['TEMP'] = str(self.folder)
         self.log=(self.folder/'worker.log').open('w',encoding='utf-8')
-        live = bool(self.request['viewport'] and 'uid' in self.request['viewport'])
+        if live:
+            env['SY_RENDER_PREVIEW_UID'] = self.request['viewport']['uid']
+            env['SY_RENDER_PREVIEW_TIMING'] = '1'
+            # Instrumented GPU synchronization changes timing. QA only.
+            if env.get('SY_ADDON_PROFILE_GPU') == '1':
+                env['SY_RENDER_GPU_TIMING'] = '1'
+            if env.get('SY_ADDON_PROFILE_BVH') == '1':
+                env['SY_RENDER_WORLD_TRACE_STATS'] = '1'
+                env['SY_RENDER_AUDIT_WORLD_BVH'] = '1'
         flags = ['--no-window-focus','-p','-24000','-24000','640','480'] if live else ['--background']
         script = 'viewer.py' if live else 'worker.py'
         command = [str(exe), *flags, '--factory-startup', '--disable-autoexec',
@@ -64,6 +81,9 @@ class Job:
         info = subprocess.STARTUPINFO()
         info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         info.wShowWindow = subprocess.SW_HIDE
+        self.launched = time.perf_counter()
+        if live:
+            env['SY_RENDER_PREVIEW_CLOCK'] = str(self.launched)
         self.process=subprocess.Popen(command,env=env,stdout=self.log,stderr=subprocess.STDOUT,
                                       startupinfo=info, creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         ACTIVE_JOBS.add(self)

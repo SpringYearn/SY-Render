@@ -24,6 +24,16 @@ def control(uid):
     return shared(uid, PHASE + PAGE)
 
 
+# Each word has a single writer. The host publishes the requested pose.
+# The viewer sets the active pose and clears the two counters before drawing.
+# The native worker updates submitted samples and signals discarded refinements.
+REQUESTED, ACTIVE, SUBMITTED, CANCELLED = 0, 4, 8, 12
+
+
+def progress(uid):
+    return shared(uid + '_progress', 16)
+
+
 def send(buf, message, offset=0):
     raw = json.dumps(message, separators=(',', ':'), allow_nan=False).encode('utf8')
     if len(raw) > (PAGE if offset else REPLY) - HEADER.size:

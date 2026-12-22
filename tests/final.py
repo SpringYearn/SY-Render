@@ -40,7 +40,7 @@ base.Job.result=backend.Job.result=capture
 addon=backend.ROOT
 current={}
 for tag in os.environ.get('SY_VARIANTS','base new').split():
-    # Same host. Original unmodified 0.2.0 core/worker vs candidate core/worker.
+    # Same host. Unmodified baseline core/worker vs candidate core/worker.
     sy_render.engine.Job=base.Job if tag=='base' else backend.Job
     s.sy_render.viewport_samples=8 if tag=='base' else 19
     s.sy_render.motion_drop=0 if tag=='base' else 25

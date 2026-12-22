@@ -157,7 +157,7 @@ class PoseCache:
 class Preview:
     def __init__(self, scene):
         self.uid = uuid4().hex
-        self.job = self.channel = self.images = None
+        self.job = self.channel = self.images = self.progress = None
         self.last = self.key = None
         self.id = self.seq = self.revision = 0
         self.sent = 0.0
@@ -186,6 +186,7 @@ class Preview:
         self.lights = {l.name: l.type for l in bpy.data.lights}
         try:
             self.channel = wire.control(self.uid)
+            self.progress = wire.progress(self.uid)
             self.job = Job(scene, viewport=dict(uid=self.uid, pid=os.getpid()))
             self.job.start()
             LIVE.add(self)
@@ -206,6 +207,9 @@ class Preview:
         if self.channel is not None:
             self.channel.close()
             self.channel = None
+        if self.progress is not None:
+            self.progress.close()
+            self.progress = None
 
     def reset(self, force=False):
         # Repeated dependency graph tags must not kill the first render forever.
@@ -224,7 +228,7 @@ class Preview:
         return self.forced or (self.last is not None and 0 < self.reload_at <= now())
 
     def heartbeat(self):
-        if self.last is None and now() - self.redrawn > .45:
+        if (self.last is None or not self.last['final'] or self.last['id'] != self.id) and now() - self.redrawn > .45:
             self.redrawn = now()
             return True
         return False
@@ -363,11 +367,39 @@ class Preview:
             self.replay = (dict(meta, id=self.id, sent=start, ready=start, cached=True,
                                 gpu=0, read=0, transfer=0, serial=None), pixels)
         try:
+            wire.WORD.pack_into(self.progress, wire.REQUESTED, self.id)
             wire.send(self.channel, dict(**view, id=self.id, buffer=self.images.uid, sent=start,
                       cadence=cadence, reuse=hit[0]['samples'] if hit else 0,
                       complete=bool(hit and hit[0]['final']), changes=[(kind, name, val) for (kind, name), val in self.changes.items()]))
         except OverflowError:
             self.reset(force=True)
+
+    def submitting(self):
+        if self.progress is None or wire.WORD.unpack_from(self.progress, wire.ACTIVE)[0] != self.id:
+            return 0
+        return wire.WORD.unpack_from(self.progress, wire.SUBMITTED)[0]
+
+    def save_startup(self, meta):
+        """One anonymous performance record. No project path, object or user names."""
+        import json
+        try:
+            stats = dict(meta['startup'])
+            stats.update(version='0.2.2', size=self.images.size,
+                         launch=round(self.job.launched-self.started, 4),
+                         received=round(now()-self.started, 4))
+            # Only read the small prefix for the very first actual draw. Lines
+            # are flushed by the native code before the mailbox is published.
+            with (self.job.folder/'worker.log').open('rb') as f:
+                for line in f.read(65536).decode('utf8', 'replace').splitlines():
+                    m = re.fullmatch(r'SY_TIMING (static_and_default|world_sync|draw_samples) ([0-9.]+)', line)
+                    if m:
+                        stats.setdefault(m[1], float(m[2]))
+            text = json.dumps(stats, allow_nan=False)
+            print('SY_PREVIEW_STARTUP', text, flush=True)
+            folder = Path(bpy.utils.user_resource('DATAFILES',create=True))
+            (folder/'sy_render_last_startup.json').write_text(text,encoding='utf8')
+        except (ValueError, OSError, TypeError, AttributeError):
+            pass
 
     def receive(self, playing=False):
         phase = wire.get(self.channel, wire.PHASE)
@@ -381,6 +413,8 @@ class Preview:
             self.seq, meta = result
             if 'error' in meta:
                 raise RuntimeError(meta['error'])
+            if meta.get('startup'):
+                self.save_startup(meta)
             late = meta['id'] != self.id
             # Presentation can lag while moving. Once still, wait for the
             # exact current token, even after a seek back to the same frame.

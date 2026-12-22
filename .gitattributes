@@ -1,0 +1,5 @@
+# Preserve the preview source diff byte-for-byte in Windows checkouts.
+src/native/SY-Render-0.2.2-preview.patch -text -whitespace
+src/addon/sy_render/*.py text eol=lf
+src/addon/sy_render/README_zh-TW.md text eol=lf
+src/addon/sy_render/COPYING.txt text eol=crlf

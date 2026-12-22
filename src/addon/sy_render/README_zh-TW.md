@@ -1,4 +1,4 @@
-# SY Render 0.2.1 預覽版
+# SY Render 0.2.2 預覽版
 
 適用官方 Blender 4.5.x，Windows x64。先關閉使用舊外掛的其他 Blender，在偏好設定停用並移除舊版，重開 Blender 後從磁碟安裝完整外掛 ZIP，啟用 SY Render。在渲染屬性選 SY Render，再按第四顆「渲染」球。第一次載入場景及編譯著色器會有等待時間。核心需要可用的 OpenGL 圖形工作階段。
 
@@ -7,5 +7,7 @@
 - 正常播放沿用 Blender 同步選項。逐幀檢視的左右按鈕逐幀播放，中間暫停。先在渲染視圖內等到首張，缺少快取時請先檢查資料。建議只開一個渲染視圖節省 VRAM。
 - 攝影機景深會在視角停穩後補算。快速動作的暫時畫面尚無完整景深。合成、動態模糊與成品鏡頭請用 F12 核對。F12 採用自行設定的成品取樣和體積解析度。
 - 複雜節點、貼圖、變形、快取更新或預覽不同步，可按「重新同步 SY 場景」。未烘焙模擬或尚未儲存的外部相依資源可能無法傳到隔離核心。保留原始烘焙。建議先開專案副本。
-- 如需回復，停用並移除此版，重開 Blender 後重新安裝 v0.2.0 完整 ZIP。請勿安裝 SOURCE_ONLY 檔案。
-- GPL-3.0-or-later。此版沿用核心 1d5ee7b6b8e9。轉發時請提供同等可下載的兩份對應原始碼 SOURCE_ONLY_SY_Render_0.2.1.zip 和 SOURCE_ONLY_SY_Render_0.1.2.zip、授權及說明。詳細說明見隨附文件。
+- 如需回復，停用並移除此版，重開 Blender 後重新安裝 v0.2.1 完整 ZIP。請勿安裝 SOURCE_ONLY 檔案。
+- GPL-3.0-or-later。F12 沿用核心 1d5ee7b6b8e9。互動預覽使用專用的 sy_preview.exe。轉發時請提供同等可下載的兩份對應原始碼 SOURCE_ONLY_SY_Render_0.2.2.zip 和 SOURCE_ONLY_SY_Render_0.1.2.zip、授權及說明。詳細說明見隨附文件。
+
+「已送出取樣」是送往 GPU 的進度。新視角會取消仍在精算的舊視角。初次編譯和相機景深成品預覽仍可能需要等待。最近一次預覽啟動的分段秒數記錄於 Blender 4.5 的 datafiles/sy_render_last_startup.json。

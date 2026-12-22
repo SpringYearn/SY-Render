@@ -1,3 +1,14 @@
+# 0.2.2 preview
+
+2026-12-23. Built on 0.2.1. Windows x64, Blender 4.5, OpenGL.
+
+- Use a dedicated SY offscreen process for interactive draws. Keep the F12 executable, libraries, final worker, settings and scene export contract from v0.2.1.
+- Dispatch screen and fallback rays with the existing uniform bin and refraction flag. Start world shader compilation early. Record scene, shader, draw and readback timings locally.
+- Cancel stale refinements between native samples. Never label a cancelled batch as final or cache it. Camera DOF via the final-render operator still runs as a batch.
+- Preserve full floating point bounds and triangle order in 32-byte GPU nodes. Use parallel slab evaluation on regular rays, retain zero-axis handling and move centroid work out of the refit path. Specialize the production volume light list separately from diagnostic branches.
+- Keep old control page sizes readable for reporting a required restart after an on-disk upgrade. Existing sessions should still be closed before updating.
+- See docs/QA_0.2.2_zh-TW.md for the measured trade-offs, test configuration and open limitations.
+
 # 0.2.1 preview
 
 2026-12-19. Based on the 0.2.0 interactive add-on at c1a46b2. The runtime, native source patch, final worker and shipped lighting algorithms are unchanged.

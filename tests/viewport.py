@@ -18,7 +18,7 @@ label = os.environ.get('SY_LABEL', 'run')
 dst = root/'qa21'/label
 if mode=='package':
     sys.path.insert(0,str(root/'qa21'/'zip-profile'/'scripts'/'addons'))
-elif mode in ('base','v020'):
+elif mode in ('base','v020','v021'):
     sys.path.insert(0,str(Path(os.environ['SY_BASELINE']).parent))
 elif mode != 'installed':
     sys.path.insert(0,str(root/'build'))
@@ -26,7 +26,7 @@ import sy_render
 from sy_render import engine
 if mode != 'installed':
     if mode == 'package':
-        assert sy_render.bl_info['version']==(0,2,1)
+        assert sy_render.bl_info['version']==(0,2,2)
         print('Testing',sy_render.__file__,flush=True)
     if mode not in ('eevee','base'):
         original_draw = engine.SYRenderEngine.view_draw
@@ -39,7 +39,7 @@ if mode != 'installed':
         engine.SYRenderEngine.view_draw = read_frame
     sy_render.register()
 else:
-    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,1)
+    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,2)
 c = bpy.context
 s = setup(kind, root/'qa21')
 s.render.engine = 'SY_RENDER'
@@ -51,6 +51,10 @@ if mode == 'eevee':
     s.eevee.taa_samples = s.sy_render.viewport_samples
 elif mode != 'base':
     s.sy_render.motion_drop = int(os.getenv('SY_DROP','25'))
+if os.getenv('SY_TILE'):
+    s.sy_render.volume_tile_size_viewport=os.environ['SY_TILE']
+    if mode=='eevee':
+        s.eevee.volumetric_tile_size=os.environ['SY_TILE']
 a = next(a for a in c.screen.areas if a.type=='VIEW_3D')
 v = a.spaces.active
 r = next(r for r in a.regions if r.type=='WINDOW')

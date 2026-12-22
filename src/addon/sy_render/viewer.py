@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Entry point of the bundled, isolated SY viewport. All bpy calls on main thread."""
 import ctypes
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -18,8 +19,18 @@ import sy_wire as wire
 
 folder = Path(sys.argv[sys.argv.index('--') + 1])
 request = json.loads((folder/'request.json').read_text(encoding='utf8'))
-channel = wire.control(request['viewport']['uid'])
 now = time.perf_counter
+script_time = now()
+uid = request['viewport']['uid']
+if request.get('wire_version') != 22:
+    # A running host may still have its 0.2.0 or 0.2.1 modules loaded after
+    # an on-disk upgrade. Both have a reply page. Never extend their map.
+    with wire.shared(uid, wire.REPLY + wire.PAGE) as old:
+        wire.send(old, {'error': 'Restart Blender after updating SY Render'}, wire.REPLY)
+    raise SystemExit(0)
+channel = wire.control(uid)
+progress = wire.progress(uid)
+interrupted = 0
 
 
 def watch_parent():
@@ -76,8 +87,20 @@ def apply_delta(change):
 
 
 def serve():
-    if bpy.app.build_hash.decode() != request['source_commit'][:12]:
-        raise RuntimeError('Unexpected SY runtime build')
+    binary = Path(bpy.app.binary_path).resolve()
+    parent = Path(__file__).resolve().parent
+    if (binary != (parent/'runtime'/'sy_preview.exe').resolve() or
+            bpy.app.version[:3] != (4,5,5) or
+            os.environ.get('SY_RENDER_PREVIEW_UID') != uid):
+        raise RuntimeError('Unexpected SY preview build')
+    manifest_path = parent/'PACKAGE.json'
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding='utf8'))
+        with binary.open('rb') as f:
+            digest = hashlib.file_digest(f, 'sha256').hexdigest()
+        if (manifest.get('version') != '0.2.2' or digest != manifest['files'].get('runtime/sy_preview.exe')
+                or manifest.get('core_commit') != request['source_commit']):
+            raise RuntimeError('Unexpected SY preview package. Reinstall the complete ZIP.')
     print("SY loaded", flush=True)
     hide()
     window = bpy.context.window_manager.windows[0]
@@ -158,6 +181,8 @@ def camera_frame(scene, layer, cmd, view, proj, samples):
 
 
 def draw_loop():
+    global interrupted
+    startup = None
     wire.send(channel, {"phase": "Preparing view"}, wire.PHASE)
     c = bpy.context
     scene = bpy.data.scenes[request['scene']]
@@ -264,6 +289,9 @@ def draw_loop():
                 serial += 1
                 lens = bool(cmd.get('optics') and idx == len(stages)-1
                             and cmd['optics']['type'] in ('PERSP','ORTHO'))
+                wire.WORD.pack_into(progress, wire.SUBMITTED, 0)
+                wire.WORD.pack_into(progress, wire.CANCELLED, 0)
+                wire.WORD.pack_into(progress, wire.ACTIVE, cmd['id'])
                 if lens:
                     data = camera_frame(scene, c.view_layer, cmd, view, proj, samples)
                     update = True
@@ -289,12 +317,27 @@ def draw_loop():
                         if group is not None:
                             group['viewport_samples'] = prior
                     drawn = now()
+                    if (wire.WORD.unpack_from(progress, wire.CANCELLED)[0] or
+                            (idx and wire.WORD.unpack_from(channel)[0] != seq)):
+                        # Never present or cache an incomplete batch. The next
+                        # draw must reset the sample history before refining.
+                        interrupted += 1
+                        break
                     with off.bind():
                         data = gpu.state.active_framebuffer_get().read_color(0, 0, w,h,4,0,'FLOAT')
                         data.dimensions = images.count
                         read = now()
                         images.put(serial, np.frombuffer(data, np.float32))
                 ready = now()
+                if serial == 1:
+                    startup = dict(worker_to_script=round(script_time-float(os.environ['SY_RENDER_PREVIEW_CLOCK']),4),
+                                   scene_open=round(loaded_time-open_time,4),
+                                   prepare=round(start-loaded_time,4),
+                                   draw=round(drawn-start,4), readback=round(read-drawn,4),
+                                   transfer=round(ready-read,4))
+                    # The first draw includes shader setup. Never let a long
+                    # startup force repeated speculative full refinements.
+                    os.environ.pop('SY_RENDER_PREVIEW_TIMING', None)
                 if idx == 0:
                     latency = min(.25, ready - start)
                 # Only first-sample responses can remain useful during rapid
@@ -304,7 +347,9 @@ def draw_loop():
                 wire.send(channel, dict(id=cmd['id'], frame=cmd['frame'], sub=cmd['sub'],
                           serial=serial, buffer=images.uid, samples=samples, target=target,
                           final=idx == len(stages)-1, sent=cmd['sent'], ready=ready,
-                          lens=lens, gpu=drawn-start, read=read-drawn, transfer=ready-read), wire.REPLY)
+                          lens=lens, gpu=drawn-start, read=read-drawn, transfer=ready-read,
+                          startup=startup, interrupted=interrupted), wire.REPLY)
+                startup = None
     finally:
         kernel.CloseHandle(parent)
         if off:
@@ -322,6 +367,7 @@ def main():
         print(error, flush=True)
         wire.send(channel, {'error': error[-1550:]}, wire.REPLY)
     finally:
+        progress.close()
         channel.close()
         bpy.ops.wm.quit_blender()
 
@@ -329,10 +375,13 @@ def main():
 try:
     wire.send(channel, {"phase": "Loading scene"}, wire.PHASE)
     hide()
+    open_time = now()
     bpy.ops.wm.open_mainfile(filepath=str(next(folder.glob('*.blend'))),
                              load_ui=False, use_scripts=False)
+    loaded_time = now()
     bpy.app.timers.register(main, first_interval=.02)
 except Exception:
     wire.send(channel, {'error': traceback.format_exc()[-1400:]}, wire.REPLY)
+    progress.close()
     channel.close()
     raise
