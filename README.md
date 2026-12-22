@@ -1,11 +1,26 @@
-# SY Render 0.2.1 外掛預覽版
+# SY Render 0.2.1 · Blender 4.5 外掛
 
-此本機開發分支以 v0.1.2 為起點。官方 Blender 4.5 的第四顆渲染球可使用常駐 SY 核心、浮點共用記憶體、漸進預覽和逐幀檢視。保留成品渲染與官方引擎。0.2.1 改善首張圖、場景同步、重返相同視角和高負載預覽。未發佈至 GitHub。
+**[下載 Windows x64 外掛 ZIP](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.1/SY_Render_0.2.1_Blender_4.5_Windows_x64.zip)**　｜　[發行頁與範例](https://github.com/SpringYearn/SY-Render/releases/tag/v0.2.1)　｜　[安裝、更新與回復](docs/INSTALL_0.2.1_zh-TW.md)
 
-- [安裝與回復](docs/INSTALL_0.2.1_zh-TW.md)
-- [場景、效能、畫質及限制](docs/QA_0.2.1_zh-TW.md)
-- [修改紀錄](docs/CHANGELOG.md)
-- [建置與完整來源](BUILD.md)
+在官方 Blender 4.5 的「算繪引擎」清單選擇 **SY Render**，按右上角第四顆球即可漸進預覽。外掛隨附獨立的 SY 核心，保留 EEVEE 與 Cycles。已在 Windows 11、Blender 4.5.5 LTS、OpenGL 與 RTX 3050 Laptop 4 GB 測試。
+
+## 安裝與試用
+
+1. 如果已安裝舊版 SY Render，先儲存工作，停用並移除舊版外掛，重開 Blender。
+2. 在「編輯 → 偏好設定 → 附加元件 → 從磁碟安裝」選取上方的完整外掛 ZIP，直接啟用。請勿安裝 `SOURCE_ONLY` 或 GitHub 自動產生的 `Source code`。
+3. 開啟 [玻璃棚拍](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.1/SY_Demo_Glass.blend) 或 [體積霧棚拍](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.1/SY_Demo_Studio.blend)，切換到渲染視圖，左下角會顯示載入階段和取樣進度。
+
+| 玻璃棚拍 | 體積霧棚拍 |
+| --- | --- |
+| ![玻璃棚拍的 Blender 預覽](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.1/SY_View_Glass.png) | ![體積霧棚拍的 Blender 預覽](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.1/SY_View_Studio.png) |
+
+## 這一版的改進
+
+修正特定場景反覆同步造成的首張延遲，加入空場景提示、精確視角快取與高負載補樣調整。預覽與 F12 可獨立設定。濃霧和大型場景持續旋轉時仍比 EEVEE 慢。詳見[實測數據與限制](docs/QA_0.2.1_zh-TW.md)和[修改紀錄](docs/CHANGELOG.md)。
+
+## 原始碼與授權
+
+依 [GPL-3.0-or-later](COPYING) 散布。重建或轉發時，請一併提供[外掛對應原始碼](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.1/SOURCE_ONLY_SY_Render_0.2.1.zip)和[沿用的原生核心與依賴原始碼](https://github.com/SpringYearn/SY-Render/releases/download/v0.1.2/SOURCE_ONLY_SY_Render_0.1.2.zip)。另見[建置說明](BUILD.md)和[本版 SHA-256](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.1/SHA256SUMS.txt)。
 
 ## 歷史版本 0.1.2
 
