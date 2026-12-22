@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(root/'qa21'/'zip-profile'/'scripts'/'addons'))
 from scenes import setup, aim
 import sy_render
-assert sy_render.bl_info['version']==(0,2,2)
+assert sy_render.bl_info['version']==(0,2,3)
 sy_render.register()
 kind=os.environ['SY_SCENE']
 assert kind in ('glass','studio')
@@ -43,7 +43,7 @@ for a in bpy.context.screen.areas:
         v.region_3d.view_distance=5.6
         v.region_3d.view_perspective='CAMERA'
         v.region_3d.view_camera_zoom=9
-path=Path(os.environ.get('SY_DIST',root/'dist22'))/('SY_Demo_'+kind.title()+'.blend')
+path=Path(os.environ.get('SY_DIST',root/'dist23'))/('SY_Demo_'+kind.title()+'.blend')
 assert not path.exists()
 bpy.ops.wm.save_as_mainfile(filepath=str(path),compress=True)
 print('DEMO_OK',kind,len(s.objects),s.render.engine,s.sy_render.viewport_samples,s.sy_render.render_samples,flush=True)

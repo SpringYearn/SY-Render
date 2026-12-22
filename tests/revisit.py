@@ -15,13 +15,13 @@ from scenes import setup
 if mode=='package':
     sys.path.insert(0,str(root/'qa21'/'zip-profile'/'scripts'/'addons'))
 elif mode != 'installed':
-    sys.path.insert(0,str(Path(os.environ['SY_BASELINE']).parent if mode in ('v020','v021') else root/'build'))
+    sys.path.insert(0,str(Path(os.environ['SY_BASELINE']).parent if mode in ('v020','v022') else root/'build'))
 import sy_render
 from sy_render import engine
 if mode != 'installed':
     sy_render.register()
 if mode=='package':
-    assert sy_render.bl_info['version']==(0,2,2)
+    assert sy_render.bl_info['version']==(0,2,3)
     print('SOURCE',sy_render.__file__,flush=True)
 s=setup(scene,qa)
 s.render.engine='SY_RENDER'

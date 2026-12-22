@@ -1,3 +1,12 @@
+# 0.2.3 preview
+
+2026-12-23. Built on 0.2.2. Windows x64, Blender 4.5, OpenGL.
+
+- Skip unused offscreen shader warm-ups and defer optional ray tracing passes until needed. Share repeated lighting work in the SY shaders.
+- Separate triangle intersection data from shading data. Refit the SY world hierarchy using raw bounds, then pad once. Build the ordered upload directly to reduce transient allocations.
+- Avoid a redundant scene update when only the preview sample count changes. Reset accumulation and temporal history on refinement. Keep the camera depth of field and F12 paths intact.
+- Add paired fog and large scene measurements, ray hit checks and a volume tile size 1 test. See [the test report](QA_0.2.3_zh-TW.md).
+
 # 0.2.2 preview
 
 2026-12-23. Built on 0.2.1. Windows x64, Blender 4.5, OpenGL.

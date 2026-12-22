@@ -98,7 +98,7 @@ def serve():
         manifest = json.loads(manifest_path.read_text(encoding='utf8'))
         with binary.open('rb') as f:
             digest = hashlib.file_digest(f, 'sha256').hexdigest()
-        if (manifest.get('version') != '0.2.2' or digest != manifest['files'].get('runtime/sy_preview.exe')
+        if (manifest.get('version') != '0.2.3' or digest != manifest['files'].get('runtime/sy_preview.exe')
                 or manifest.get('core_commit') != request['source_commit']):
             raise RuntimeError('Unexpected SY preview package. Reinstall the complete ZIP.')
     print("SY loaded", flush=True)
@@ -274,8 +274,8 @@ def draw_loop():
                 # image's shading, output size or final number of samples.
                 if 0 < idx < len(stages)-1 and samples*latency > .22:
                     continue
-                motion = samples == 1 and idx < len(stages)-1 and not update
-                if not motion and (scene.sy_render.viewport_samples != samples or
+                override = not update and not cmd.get('optics')
+                if not override and (scene.sy_render.viewport_samples != samples or
                                    (idx and samples == cmd['samples'])):
                     scene.sy_render.viewport_samples = samples
                     update = True
@@ -301,19 +301,25 @@ def draw_loop():
                     # Isolated runtime only. The native viewport reads the
                     # evaluated scene's ID property. A normal RNA setter tags
                     # every object, refitting the BVH even for a camera move.
-                    group = c.evaluated_depsgraph_get().scene_eval.get('sy_render') if motion else None
+                    group = c.evaluated_depsgraph_get().scene_eval.get('sy_render') if override else None
                     if group is not None and 'viewport_samples' in group:
                         prior = group['viewport_samples']
                         group['viewport_samples'] = samples
                     else:
                         group = None
-                        if motion and scene.sy_render.viewport_samples != samples:
+                        if override and scene.sy_render.viewport_samples != samples:
                             scene.sy_render.viewport_samples = samples
                             c.view_layer.update()
+                    # A refinement changes only the sample target. The native
+                    # worker resets history without rebuilding unchanged meshes.
+                    if idx and group is not None:
+                        os.environ['SY_RENDER_REFINING'] = '1'
                     try:
                         off.draw_view3d(scene, c.view_layer, space, region, view, proj,
                                         do_color_management=False, draw_background=True)
                     finally:
+                        if idx:
+                            os.environ.pop('SY_RENDER_REFINING', None)
                         if group is not None:
                             group['viewport_samples'] = prior
                     drawn = now()

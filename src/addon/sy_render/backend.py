@@ -15,7 +15,7 @@ def validate_installation():
     if missing:
         raise RuntimeError(
             'SY Render runtime is missing/incomplete. Install the full '
-            'SY_Render_0.2.2_Blender_4.5_Windows_x64.zip, not the corresponding '
+            'SY_Render_0.2.3_Blender_4.5_Windows_x64.zip, not the corresponding '
             'source archive. / 缺少 SY 渲染核心，請安裝完整外掛 ZIP，勿安裝原始碼包。 '
             'Missing: ' + ', '.join(missing)
         )

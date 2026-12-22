@@ -18,7 +18,7 @@ label = os.environ.get('SY_LABEL', 'run')
 dst = root/'qa21'/label
 if mode=='package':
     sys.path.insert(0,str(root/'qa21'/'zip-profile'/'scripts'/'addons'))
-elif mode in ('base','v020','v021'):
+elif mode in ('base','v020','v022','eevee'):
     sys.path.insert(0,str(Path(os.environ['SY_BASELINE']).parent))
 elif mode != 'installed':
     sys.path.insert(0,str(root/'build'))
@@ -26,7 +26,7 @@ import sy_render
 from sy_render import engine
 if mode != 'installed':
     if mode == 'package':
-        assert sy_render.bl_info['version']==(0,2,2)
+        assert sy_render.bl_info['version']==(0,2,3)
         print('Testing',sy_render.__file__,flush=True)
     if mode not in ('eevee','base'):
         original_draw = engine.SYRenderEngine.view_draw
@@ -39,12 +39,28 @@ if mode != 'installed':
         engine.SYRenderEngine.view_draw = read_frame
     sy_render.register()
 else:
-    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,2)
+    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,3)
 c = bpy.context
 s = setup(kind, root/'qa21')
 s.render.engine = 'SY_RENDER'
 bpy.ops.render.sy_render_preset(preset='CINEMATIC')
 s.sy_render.viewport_samples = int(os.getenv('SY_SAMPLES','32'))
+variant = os.getenv('SY_TEST_VARIANT','')
+if variant:
+    assert mode in ('package','v022') and kind=='glass'
+    if variant=='nogi':
+        s.sy_render.use_fast_gi = False
+    elif variant=='norays':
+        s.sy_render.use_raytracing = False
+    elif variant=='plane':
+        probe = bpy.data.lightprobes.new('Test Plane', 'PLANE')
+        obj = bpy.data.objects.new('Test Plane', probe)
+        s.collection.objects.link(obj)
+        obj.location = (0, 0, .001)
+        obj.scale = (6, 6, 6)
+    else:
+        raise ValueError(variant)
+    print('VARIANT',variant,flush=True)
 if mode == 'eevee':
     s.render.engine = 'BLENDER_EEVEE_NEXT'
     s.eevee.volumetric_tile_size = str(s.sy_render.volume_tile_size_viewport)

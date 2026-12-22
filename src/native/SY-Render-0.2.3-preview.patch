@@ -1,0 +1,1153 @@
+--- a/intern/ghost/intern/GHOST_XrGraphicsBindingD3D.hh
++++ b/intern/ghost/intern/GHOST_XrGraphicsBindingD3D.hh
+@@ -6,6 +6,8 @@
+  * \ingroup GHOST
+  */
+ #pragma once
++
++#include <list>
+ 
+ #ifndef _WIN32
+ #  error "GHOST_XrGraphcisBindingD3D can only be compiled on Windows platforms."
+--- a/source/blender/draw/engines/sy_render/shaders/infos/sy_render_deferred_info.hh
++++ b/source/blender/draw/engines/sy_render/shaders/infos/sy_render_deferred_info.hh
+@@ -69,14 +69,14 @@
+ IMAGE_FREQ(5, RAYTRACE_RADIANCE_FORMAT, write, image2D, indirect_radiance_1_img, PASS)
+ IMAGE_FREQ(6, RAYTRACE_RADIANCE_FORMAT, write, image2D, indirect_radiance_2_img, PASS)
+ IMAGE_FREQ(7, RAYTRACE_RADIANCE_FORMAT, write, image2D, indirect_radiance_3_img, PASS)
+-SPECIALIZATION_CONSTANT(bool, use_split_indirect, true)
+-SPECIALIZATION_CONSTANT(bool, use_lightprobe_eval, true)
++SPECIALIZATION_CONSTANT(bool, use_split_indirect, false)
++SPECIALIZATION_CONSTANT(bool, use_lightprobe_eval, false)
+ SPECIALIZATION_CONSTANT(bool, use_transmission, false)
+-SPECIALIZATION_CONSTANT(bool, thin_transmission, false)
+-SPECIALIZATION_CONSTANT(bool, shadow_color, false)
++SPECIALIZATION_CONSTANT(bool, thin_transmission, true)
++SPECIALIZATION_CONSTANT(bool, shadow_color, true)
+ SPECIALIZATION_CONSTANT(int, render_pass_shadow_id, -1)
+ DEFINE("SPECIALIZED_SHADOW_PARAMS")
+-SPECIALIZATION_CONSTANT(int, shadow_ray_count, 1)
++SPECIALIZATION_CONSTANT(int, shadow_ray_count, 2)
+ SPECIALIZATION_CONSTANT(int, shadow_ray_step_count, 6)
+ ADDITIONAL_INFO(sy_render_shared)
+ ADDITIONAL_INFO(sy_render_gbuffer_data)
+--- a/source/blender/draw/engines/sy_render/shaders/infos/sy_render_tracing_info.hh
++++ b/source/blender/draw/engines/sy_render/shaders/infos/sy_render_tracing_info.hh
+@@ -85,13 +85,13 @@
+ IMAGE(2, RAYTRACE_RADIANCE_FORMAT, write, image2D, ray_radiance_img)
+ SAMPLER(1, sampler2DDepth, depth_tx)
+ STORAGE_BUF(5, read, uint, tiles_coord_buf[])
+-SPECIALIZATION_CONSTANT(int, closure_index, 0)
+-SPECIALIZATION_CONSTANT(bool, glass_recovery, false)
++SPECIALIZATION_CONSTANT(bool, glass_recovery, true)
+ COMPUTE_SOURCE("sy_render_ray_trace_fallback_comp.glsl")
+-STORAGE_BUF(0, read, SYWorldRayNode, sy_world_nodes[])
++STORAGE_BUF(0, read, SYWorldPackedNode, sy_world_nodes[])
+ STORAGE_BUF(8, read_write, uint, sy_world_bvh_audit[])
+ SPECIALIZATION_CONSTANT(bool, world_bvh_audit, false)
+-STORAGE_BUF(1, read, SYWorldRayTriangle, sy_world_triangles[])
++STORAGE_BUF(1, read, float4, sy_world_triangles[])
++PUSH_CONSTANT(int, sy_world_triangle_count)
+ STORAGE_BUF(2, read, SYWorldRayMaterial, sy_world_materials[])
+ STORAGE_BUF(10, read, float4, sy_world_texels[])
+ STORAGE_BUF(11, read, SYWorldRayTexture, sy_world_textures[])
+@@ -153,15 +153,14 @@
+ COMPUTE_SOURCE("sy_render_ray_trace_screen_comp.glsl")
+ /* Metal: Provide compiler with hint to tune per-thread resource allocation. */
+ MTL_MAX_TOTAL_THREADS_PER_THREADGROUP(400)
+-SPECIALIZATION_CONSTANT(bool, trace_refraction, true)
+-SPECIALIZATION_CONSTANT(bool, internal_glass, false)
+-SPECIALIZATION_CONSTANT(bool, glass_recovery, false)
+-SPECIALIZATION_CONSTANT(int, closure_index, 0)
++SPECIALIZATION_CONSTANT(bool, internal_glass, true)
++SPECIALIZATION_CONSTANT(bool, glass_recovery, true)
+ COMPUTE_SOURCE("sy_render_ray_trace_screen_comp.glsl")
+-STORAGE_BUF(0, read, SYWorldRayNode, sy_world_nodes[])
++STORAGE_BUF(0, read, SYWorldPackedNode, sy_world_nodes[])
+ STORAGE_BUF(8, read_write, uint, sy_world_bvh_audit[])
+ SPECIALIZATION_CONSTANT(bool, world_bvh_audit, false)
+-STORAGE_BUF(1, read, SYWorldRayTriangle, sy_world_triangles[])
++STORAGE_BUF(1, read, float4, sy_world_triangles[])
++PUSH_CONSTANT(int, sy_world_triangle_count)
+ STORAGE_BUF(2, read, SYWorldRayMaterial, sy_world_materials[])
+ STORAGE_BUF(10, read, float4, sy_world_texels[])
+ STORAGE_BUF(11, read, SYWorldRayTexture, sy_world_textures[])
+@@ -204,7 +203,7 @@
+ SPECIALIZATION_CONSTANT(int, raytrace_resolution_scale, 2)
+ SPECIALIZATION_CONSTANT(bool, skip_denoise, false)
+ SPECIALIZATION_CONSTANT(int, closure_index, 0)
+-SPECIALIZATION_CONSTANT(float, reflection_detail, 0.0f)
++SPECIALIZATION_CONSTANT(float, reflection_detail, 0.65f)
+ COMPUTE_SOURCE("sy_render_ray_denoise_spatial_comp.glsl")
+ GPU_SHADER_CREATE_END()
+ 
+@@ -246,8 +245,8 @@
+ IMAGE(6, RAYTRACE_TILEMASK_FORMAT, read, uimage2DArray, tile_mask_img)
+ STORAGE_BUF(4, read, uint, tiles_coord_buf[])
+ SPECIALIZATION_CONSTANT(int, closure_index, 0)
+-SPECIALIZATION_CONSTANT(bool, smooth_glossy, false)
+-SPECIALIZATION_CONSTANT(float, reflection_detail, 0.0f)
++SPECIALIZATION_CONSTANT(bool, smooth_glossy, true)
++SPECIALIZATION_CONSTANT(float, reflection_detail, 0.65f)
+ COMPUTE_SOURCE("sy_render_ray_denoise_bilateral_comp.glsl")
+ GPU_SHADER_CREATE_END()
+ 
+@@ -332,11 +331,12 @@
+ STORAGE_BUF(7, read, uint, tiles_coord_buf[])
+ /* Metal: Provide compiler with hint to tune per-thread resource allocation. */
+ MTL_MAX_TOTAL_THREADS_PER_THREADGROUP(400)
+-SPECIALIZATION_CONSTANT(bool, cinematic_lighting, false)
+-STORAGE_BUF(0, read, SYWorldRayNode, sy_world_nodes[])
++SPECIALIZATION_CONSTANT(bool, cinematic_lighting, true)
++STORAGE_BUF(0, read, SYWorldPackedNode, sy_world_nodes[])
+ STORAGE_BUF(8, read_write, uint, sy_world_bvh_audit[])
+ SPECIALIZATION_CONSTANT(bool, world_bvh_audit, false)
+-STORAGE_BUF(1, read, SYWorldRayTriangle, sy_world_triangles[])
++STORAGE_BUF(1, read, float4, sy_world_triangles[])
++PUSH_CONSTANT(int, sy_world_triangle_count)
+ STORAGE_BUF(2, read, SYWorldRayMaterial, sy_world_materials[])
+ STORAGE_BUF(10, read, float4, sy_world_texels[])
+ STORAGE_BUF(11, read, SYWorldRayTexture, sy_world_textures[])
+--- a/source/blender/draw/engines/sy_render/shaders/infos/sy_render_volume_info.hh
++++ b/source/blender/draw/engines/sy_render/shaders/infos/sy_render_volume_info.hh
+@@ -59,7 +59,7 @@
+ STORAGE_BUF(12, read, uint, sy_volume_clusters[])
+ STORAGE_BUF(13, read_write, uint, sy_cluster_audit[])
+ PUSH_CONSTANT(int, sy_cluster_words)
+-PUSH_CONSTANT(int, sy_use_light_clusters)
++SPECIALIZATION_CONSTANT(int, sy_use_light_clusters, 1)
+ PUSH_CONSTANT(int, sy_transport_light_count)
+ SAMPLER(0, sampler3D, scattering_history_tx)
+ SAMPLER(1, sampler3D, extinction_history_tx)
+@@ -85,7 +85,7 @@
+ STORAGE_BUF(12, read, uint, sy_volume_clusters[])
+ STORAGE_BUF(13, read_write, uint, sy_cluster_audit[])
+ PUSH_CONSTANT(int, sy_cluster_words)
+-PUSH_CONSTANT(int, sy_use_light_clusters)
++SPECIALIZATION_CONSTANT(int, sy_use_light_clusters, 1)
+ PUSH_CONSTANT(int, sy_transport_light_count)
+ SAMPLER(0, sampler3D, scattering_history_tx)
+ SAMPLER(1, sampler3D, extinction_history_tx)
+--- a/source/blender/draw/engines/sy_render/shaders/sy_render_horizon_resolve_comp.glsl
++++ b/source/blender/draw/engines/sy_render/shaders/sy_render_horizon_resolve_comp.glsl
+@@ -200,11 +200,9 @@
+       float3 direction = from_up_axis(cl.N) * float3(sqrt(rand.x)*cos(phi),
+           sqrt(rand.x)*sin(phi), sqrt(1.0f-rand.x));
+       float3 surface; float distance;
+-      if (sy_world_surface_hit(P + center_N*sy_world_bias(P), direction, false, true, surface, distance)) {
+-        float3 hit_screen = drw_point_world_to_screen(P + direction*distance);
+-        if (any(lessThan(hit_screen,float3(0))) || any(greaterThan(hit_screen,float3(1)))) {
+-          radiance_probe = surface;
+-        }
++      if (sy_world_surface_query(P + center_N*sy_world_bias(P), direction, false, true,
++                                 true, P, surface, distance)) {
++        radiance_probe = surface;
+       }
+     }
+     radiance += probe_visibility * radiance_probe;
+--- a/source/blender/draw/engines/sy_render/shaders/sy_render_ray_trace_fallback_comp.glsl
++++ b/source/blender/draw/engines/sy_render/shaders/sy_render_ray_trace_fallback_comp.glsl
+@@ -23,6 +23,9 @@
+ 
+ void main()
+ {
++  /* These values already travel with the dispatch. No new driver program
++   * is needed for each of the three bins or either refraction setting. */
++  int closure_index = uniform_buf.raytrace.closure_index;
+   constexpr uint tile_size = RAYTRACE_GROUP_SIZE;
+   uint2 tile_coord = unpackUvec2x16(tiles_coord_buf[gl_WorkGroupID.x]);
+   int2 texel = int2(gl_LocalInvocationID.xy + tile_coord * tile_size);
+--- a/source/blender/draw/engines/sy_render/shaders/sy_render_ray_trace_screen_comp.glsl
++++ b/source/blender/draw/engines/sy_render/shaders/sy_render_ray_trace_screen_comp.glsl
+@@ -155,6 +155,10 @@
+ 
+ void main()
+ {
++  /* These values already travel with the dispatch. No new driver program
++   * is needed for each of the three bins or either refraction setting. */
++  int closure_index = uniform_buf.raytrace.closure_index;
++  bool trace_refraction = uniform_buf.raytrace.trace_refraction;
+   constexpr uint tile_size = RAYTRACE_GROUP_SIZE;
+   uint2 tile_coord = unpackUvec2x16(tiles_coord_buf[gl_WorkGroupID.x]);
+   int2 texel = int2(gl_LocalInvocationID.xy + tile_coord * tile_size);
+--- a/source/blender/draw/engines/sy_render/shaders/sy_render_volume_scatter_comp.glsl
++++ b/source/blender/draw/engines/sy_render/shaders/sy_render_volume_scatter_comp.glsl
+@@ -59,7 +59,9 @@
+                       light.tilemap_index != LIGHT_NO_SHADOW;
+   float broad_phase = 0.0f;
+   if (redistribute) {
+-    broad_phase = volume_phase_function(-V, lv.L, s_anisotropy * 0.5f);
++    broad_phase = (s_anisotropy == 0.0f) ?
++                      volume_phase_function_isotropic() :
++                      volume_phase_function(-V, lv.L, s_anisotropy * 0.5f);
+     /* Do not discard the broader lobe just because the primary is very narrow. */
+     float phase_bound = max(broad_phase, volume_phase_function_isotropic());
+     if (max(visibility, attenuation * phase_bound) < LIGHT_ATTENUATION_THRESHOLD) {
+@@ -167,13 +169,15 @@
+       int base = ((cell.z * dims.y + cell.y) * dims.x + cell.x) * sy_cluster_words;
+       for (int w = 0; w < sy_cluster_words; w++) {
+         uint mask = sy_use_light_clusters == 1 ? sy_volume_clusters[base + w] : 0xffffffffu;
++        /* A partial final word has no light indices above the source count.
++         * Avoid iterating the unused lanes, including in diagnostic modes. */
++        int remaining = sy_transport_light_count - w * 32;
++        if (remaining <= 0) { break; }
++        if (remaining < 32) { mask &= (1u << uint(remaining)) - 1u; }
+         while (mask != 0u) {
+           int bit = findLSB(mask);
+           mask &= mask - 1u;
+           int source_index = w * 32 + bit;
+-          if (source_index >= sy_transport_light_count) {
+-            continue;
+-          }
+           int l_idx = sy_source_to_culled[source_index];
+           if (l_idx >= 0 && l_idx < int(light_cull_buf.local_lights_len)) {
+             float3 contribution = volume_light_eval(
+--- a/source/blender/draw/engines/sy_render/shaders/sy_render_world_raytrace_lib.glsl
++++ b/source/blender/draw/engines/sy_render/shaders/sy_render_world_raytrace_lib.glsl
+@@ -8,8 +8,33 @@
+ #include "sy_render_world_texture_lib.glsl"
+ #include "gpu_shader_utildefines_lib.glsl"
+ 
+-bool sy_world_ray_box(float3 origin, float3 direction, SYWorldRayNode node, float maximum)
+-{
++SYWorldRayTriangle sy_world_shading_triangle(int index)
++{
++  int attr = 3 * sy_world_triangle_count + 5 * index;
++  SYWorldRayTriangle tri;
++  tri.origin = sy_world_triangles[3 * index];
++  tri.edge1 = float4(sy_world_triangles[3 * index + 1].xyz, 0.0f);
++  tri.edge2 = sy_world_triangles[3 * index + 2];
++  tri.normal0 = sy_world_triangles[attr];
++  tri.normal1 = sy_world_triangles[attr + 1];
++  tri.normal2 = sy_world_triangles[attr + 2];
++  tri.uv01 = sy_world_triangles[attr + 3];
++  tri.uv2 = sy_world_triangles[attr + 4];
++  return tri;
++}
++
++bool sy_world_ray_box(float3 origin, float3 direction, SYWorldPackedNode node, float maximum,
++                      bool regular)
++{
++  if (regular) {
++    /* Same per-axis divisions and closed slabs as below. Parallel axes
++     * including signed zero still take the explicit containment path. */
++    float3 a = (float3(node.bounds_min) - origin) / direction;
++    float3 b = (float3(node.bounds_max) - origin) / direction;
++    float near_hit = max(0.0f, reduce_max(min(a, b)));
++    float far_hit = min(maximum, reduce_min(max(a, b)));
++    return near_hit <= far_hit && far_hit > 1e-4f;
++  }
+   float near_time = 0.0f, far_time = maximum;
+   for (int axis = 0; axis < 3; axis++) {
+     if (direction[axis] == 0.0f) {
+@@ -52,14 +77,24 @@
+   bary = float2(0);
+   if (sy_world_node_count == 0 || any(isnan(direction)) || any(isinf(direction)) ||
+       dot(direction,direction) <= 0.0f) { return -1; }
++  bool regular = reduce_min(abs(direction)) > 1e-30f && offset == 0;
+   int index = offset, nearest_triangle = -1;
+   while (index < offset + sy_world_node_count) {
+-    SYWorldRayNode node = sy_world_nodes[index];
+-    if (!sy_world_ray_box(origin,direction,node,nearest)) { index=node.escape_index; continue; }
+-    for (int i=0; i<node.triangle_count; i++) {
+-      int triangle_index = node.triangle_index+i;
+-      SYWorldRayTriangle triangle = sy_world_triangles[triangle_index];
+-      if (mask == 32 && !bitmask64_test(shadow_membership,uint(triangle.normal2.w))) { continue; }
++    SYWorldPackedNode node = sy_world_nodes[index];
++    if (!sy_world_ray_box(origin,direction,node,nearest,regular)) { index=node.escape_index; continue; }
++    if (node.leaf == 0xffffffffu) { index++; continue; }
++    int count = int(node.leaf & 3u) + 1;
++    for (int i=0; i<count; i++) {
++      int triangle_index = int(node.leaf >> 2u) + i;
++      SYWorldRayTriangle triangle;
++      triangle.origin = sy_world_triangles[triangle_index * 3];
++      triangle.edge1 = sy_world_triangles[triangle_index * 3 + 1];
++      triangle.edge2 = sy_world_triangles[triangle_index * 3 + 2];
++      if (mask == 32) {
++        float blocker = offset == 0 ? triangle.edge1.w :
++            sy_world_triangles[3 * sy_world_triangle_count + 5 * triangle_index + 2].w;
++        if (!bitmask64_test(shadow_membership,uint(blocker))) { continue; }
++      }
+       float2 candidate_bary;
+       if (sy_world_ray_triangle(origin,direction,triangle,mask,nearest,candidate_bary)) {
+         nearest_triangle=triangle_index; bary=candidate_bary;
+@@ -86,7 +121,7 @@
+                                   any_hit, 0, nearest, bary);
+   float2 reference_bary;
+   int reference = sy_world_trace_tree(origin, direction, mask, shadow_membership,
+-                                     any_hit, sy_world_nodes[0]._pad0,
++                                     any_hit, sy_world_node_count,
+                                      reference_nearest, reference_bary);
+   atomicAdd(sy_world_bvh_audit[0], 1u);
+   if (result != reference) { atomicAdd(sy_world_bvh_audit[1], 1u); }
+@@ -111,7 +146,7 @@
+   float2 bary;
+   int index=sy_world_trace(origin,direction,transmission?2:1,uint2(0xffffffffu),false,hit_time,bary);
+   if (index < 0) { return false; }
+-  int material=int(sy_world_triangles[index].normal0.w);
++  int material=int(sy_world_triangles[3 * sy_world_triangle_count + 5 * index].w);
+   radiance=sy_world_materials[material].emission.rgb;
+   return reduce_max(radiance)>0.0f;
+ }
+@@ -177,7 +212,7 @@
+                             out float3 diffuse_weight,out float3 N,out float3 Ng,
+                             out SYWorldGlossyLobes lobes)
+ {
+-  SYWorldRayTriangle tri=sy_world_triangles[index];
++  SYWorldRayTriangle tri=sy_world_shading_triangle(index);
+   SYWorldRayMaterial mat=sy_world_materials[int(tri.normal0.w)];
+   sy_world_normal(tri,bary,V,N,Ng);
+   if(world_textured_materials){sy_world_material_texture(tri,bary,mat,N,Ng,V);}
+@@ -277,7 +312,7 @@
+   float nearest=1e20f; float2 bary;
+   int second=sy_world_trace(start,L,1,uint2(0xffffffffu),false,nearest,bary);
+   /* Unknown materials remain the nearest occluder. Never trace through them. */
+-  if (second<0 || (int(sy_world_triangles[second].origin.w)&16)==0) { return false; }
++  if (second<0 || (int(sy_world_triangles[3 * second].w)&16)==0) { return false; }
+   float3 Q=start+L*nearest, diffuse_weight, second_N, second_Ng;
+   incoming=sy_world_shade_base(second,bary,Q,-L,false,diffuse_weight,second_N,second_Ng);
+   if (reduce_max(diffuse_weight)>0.0f) {
+@@ -292,12 +327,10 @@
+ /* Replace each existing probe lobe only when its independent roughness sample
+  * has a supported world hit. A miss/unsupported sample preserves that exact
+  * cached lobe. Direct light and the existing diffuse event remain separate. */
+-float3 sy_world_shade_layered(int index,float2 bary,float3 P,float3 V,
+-                             out float3 diffuse_weight,out float3 N,out float3 Ng)
+-{
+-  SYWorldGlossyLobes lobes;
+-  float3 result=sy_world_shade_direct(index,bary,P,V,false,diffuse_weight,N,Ng,lobes);
+-  if (!lobes.has_lobes) { return result; }
++float3 sy_world_shade_layered(int index, float3 P, float3 V, float3 N, float3 Ng,
++                              SYWorldGlossyLobes lobes, float3 direct)
++{
++  float3 result = direct;
+   /* Diagnostic seed shifts only sampling, never camera/geometry/ray bias.
+    * Zero is the normal specialization and compiles out of the hash input. */
+   float reference_seed=float(world_glossy_reference_seed);
+@@ -319,11 +352,17 @@
+   }
+   float2 noise=fract(sampling_rng_2D_get(SAMPLING_RAYTRACE_U)+rotation);
+   float3 base=lobes.base_probe, coating=lobes.coat_probe, incoming;
+-  if (reduce_max(lobes.base_weight)>0.0f &&
+-      sy_world_glossy_lobe_hit(P,V,N,Ng,lobes.roughness.x,noise,incoming)) { base=incoming; }
+-  if (lobes.coat_weight>0.0f &&
+-      sy_world_glossy_lobe_hit(P,V,N,Ng,lobes.roughness.y,
+-                             fract(noise+float2(.754877666f,.569840296f)),incoming)) { coating=incoming; }
++  /* Use a single body for both terminal glossy queries. Preserve sample
++   * rotation, evaluation order and the contribution of each probe. */
++  int lobe_count = lobes.coat_weight > 0.0f ? 2 : 1;
++  for (int j = 0; j < lobe_count; ++j) {
++    if (j == 0 && !(reduce_max(lobes.base_weight) > 0.0f)) { continue; }
++    float2 xi = j == 0 ? noise : fract(noise + float2(.754877666f,.569840296f));
++    if (sy_world_glossy_lobe_hit(P,V,N,Ng,lobes.roughness[j],xi,incoming)) {
++      if (j == 0) { base = incoming; }
++      else { coating = incoming; }
++    }
++  }
+   result+=lobes.base_weight*base;
+   if (lobes.coat_weight>0.0f) { result+=lobes.coat_weight*coating; }
+   return result;
+@@ -336,7 +375,8 @@
+  * probe irradiance. No recursion, no claim of unbiased/full path tracing.
+  * Mesh emitter emission is not re-added to diffuse paths already using the
+  * existing explicit mesh lights. Unsupported hits leave the original fallback. */
+-bool sy_world_surface_hit(float3 origin,float3 direction,bool transmission,bool diffuse_path,
++bool sy_world_surface_query(float3 origin,float3 direction,bool transmission,bool diffuse_path,
++                            bool offscreen_only, float3 screen_origin,
+                           out float3 radiance,out float hit_time)
+ {
+   radiance=float3(0); hit_time=1e20f;
+@@ -346,7 +386,15 @@
+   float2 bary;
+   int index=sy_world_trace(origin,direction,diffuse_path?8:(transmission?2:1),uint2(0xffffffffu),false,hit_time,bary);
+   if (index<0) { return false; }
+-  SYWorldRayTriangle tri=sy_world_triangles[index];
++  /* Horizon scan supplies local radiance. Cull only the contribution it
++   * already discards, using the original, unbiased projection point. */
++  if (offscreen_only) {
++    float3 hit_screen = drw_point_world_to_screen(screen_origin + direction * hit_time);
++    if (!(any(lessThan(hit_screen,float3(0))) || any(greaterThan(hit_screen,float3(1))))) {
++      return false;
++    }
++  }
++  SYWorldRayTriangle tri=sy_world_shading_triangle(index);
+   if ((int(tri.origin.w)&16)==0) {
+     /* The first query already found the same nearest surface and visibility
+      * mask. Reuse it rather than traversing the complete BVH a second time. */
+@@ -356,11 +404,16 @@
+   }
+   float3 P=origin+direction*hit_time;
+   float3 weight,N,Ng;
+-  if (world_layered_glossy && !diffuse_path) {
+-    radiance=sy_world_shade_layered(index,bary,P,-direction,weight,N,Ng);
+-  }
+-  else {
+-    radiance=sy_world_shade_base(index,bary,P,-direction,diffuse_path,weight,N,Ng);
++  SYWorldGlossyLobes lobes;
++  radiance=sy_world_shade_direct(index,bary,P,-direction,diffuse_path,weight,N,Ng,lobes);
++  if (lobes.has_lobes) {
++    if (world_layered_glossy && !diffuse_path) {
++      radiance=sy_world_shade_layered(index,P,-direction,N,Ng,lobes,radiance);
++    }
++    else {
++      radiance+=lobes.base_weight*lobes.base_probe;
++      if (lobes.coat_weight>0.0f) { radiance+=lobes.coat_weight*lobes.coat_probe; }
++    }
+   }
+   if (reduce_max(weight)>0.0f) {
+     float2 rand=fract(sampling_rng_2D_get(SAMPLING_RAYTRACE_U)+float2(pcg(P.xy+P.z+2.71f),pcg(P.yz+P.x+9.43f)));
+@@ -369,7 +422,7 @@
+     float3 start=P+Ng*sy_world_bias(P); float nearest=1e20f; float2 second_bary;
+     int second=sy_world_trace(start,L,8,uint2(0xffffffffu),false,nearest,second_bary);
+     float3 incoming;
+-    if (second>=0 && (int(sy_world_triangles[second].origin.w)&16)!=0) {
++    if (second>=0 && (int(sy_world_triangles[3 * second].w)&16)!=0) {
+       float3 Q=start+L*nearest, second_weight, second_N, second_Ng;
+       incoming=sy_world_shade_base(second,second_bary,Q,-L,true,second_weight,second_N,second_Ng);
+       LightProbeSample end_probe=lightprobe_load(Q,second_Ng,-L);
+@@ -388,3 +441,10 @@
+   radiance=max(float3(0),radiance);
+   return true;
+ }
++
++bool sy_world_surface_hit(float3 origin,float3 direction,bool transmission,bool diffuse_path,
++                          out float3 radiance,out float hit_time)
++{
++  return sy_world_surface_query(origin,direction,transmission,diffuse_path,false,
++                                float3(0),radiance,hit_time);
++}
+--- a/source/blender/draw/engines/sy_render/sy_render_instance.cc
++++ b/source/blender/draw/engines/sy_render/sy_render_instance.cc
+@@ -7,6 +7,15 @@
+  *
+  * An instance contains all structures needed to do a complete render.
+  */
++
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#ifdef _WIN32
++#  include "BLI_winstuff.h"
++#  undef near
++#  undef far
++#endif
+ 
+ #include "BKE_global.hh"
+ #include "BKE_object.hh"
+@@ -189,6 +198,14 @@
+     is_image_render = true;
+   }
+ 
++  /* Refining the same view must start a complete independent pass even
++   * when the worker changes only its evaluated sample count. */
++  if (is_viewport_image_render && std::getenv("SY_RENDER_REFINING")) {
++    sampling.reset();
++    film.invalidate_lighting_history();
++    raytracing.invalidate_lighting_history();
++    volume.invalidate_lighting_history();
++  }
+   sampling.init(scene);
+   camera.init();
+   film.init(output_res, output_rect);
+@@ -208,6 +225,8 @@
+   volume.init();
+   lookdev.init(visible_rect);
+ 
++  const bool profile_first = is_viewport_image_render && std::getenv("SY_RENDER_PREVIEW_TIMING");
++  const double shader_start = profile_first ? BLI_time_now_seconds() : 0.0;
+   /* Request static shaders */
+   ShaderGroups shader_request = DEFERRED_LIGHTING_SHADERS | SHADOW_SHADERS | FILM_SHADERS |
+                                 HIZ_SHADERS | SPHERE_PROBE_SHADERS | VOLUME_PROBE_SHADERS |
+@@ -228,7 +247,9 @@
+     loaded_shaders |= shaders.static_shaders_wait_ready(DEFERRED_LIGHTING_SHADERS);
+   }
+ 
+-  if (loaded_shaders & DEFERRED_LIGHTING_SHADERS) {
++  /* The offscreen worker specializes the passes it actually draws in the
++   * pipeline. Avoid an extra batch with unrelated transmission settings. */
++  if (!is_viewport_image_render && (loaded_shaders & DEFERRED_LIGHTING_SHADERS)) {
+     bool ready = shaders.request_specializations(
+         is_image_render,
+         render_buffers.data.shadow_id,
+@@ -244,6 +265,10 @@
+     loaded_shaders |= materials.default_materials_wait_ready();
+   }
+ 
++  if (profile_first) {
++    std::printf("SY_TIMING static_and_default %.6f\n", BLI_time_now_seconds() - shader_start);
++    std::fflush(stdout);
++  }
+   /* Needed bits to be able to display something to the screen. */
+   needed_shaders = shader_request | DEFAULT_MATERIALS;
+ 
+@@ -493,7 +518,13 @@
+   volume.end_sync();  /* Needs to be before shadows. */
+   shadows.end_sync(); /* Needs to be before lights. */
+   lights.end_sync();
++  const bool profile_world = is_viewport_image_render && std::getenv("SY_RENDER_PREVIEW_TIMING");
++  const double world_start = profile_world ? BLI_time_now_seconds() : 0.0;
+   world_rays.end_sync();
++  if (profile_world) {
++    std::printf("SY_TIMING world_sync %.6f\n", BLI_time_now_seconds() - world_start);
++    std::fflush(stdout);
++  }
+   sampling.end_sync();
+   subsurface.end_sync();
+   film.end_sync();
+@@ -792,16 +823,80 @@
+   }
+ }
+ 
++/* The add-on owns this page for exactly one worker. A new camera position
++ * can supersede a refinement without interrupting an individual GPU pass.
++ * This control flow is confined to the SY offscreen viewer, never F12. */
++class PreviewProgress {
++#ifdef _WIN32
++  HANDLE mapping_ = nullptr;
++  volatile uint32_t *words_ = nullptr;
++
++ public:
++  PreviewProgress()
++  {
++    const char *uid = std::getenv("SY_RENDER_PREVIEW_UID");
++    if (!uid || std::strlen(uid) != 32 || std::strspn(uid, "0123456789abcdef") != 32) {
++      return;
++    }
++    char name[96];
++    std::snprintf(name, sizeof(name), "Local\\SYRender_%s_progress", uid);
++    mapping_ = OpenFileMappingA(FILE_MAP_WRITE | FILE_MAP_READ, FALSE, name);
++    if (mapping_) {
++      words_ = static_cast<volatile uint32_t *>(
++          MapViewOfFile(mapping_, FILE_MAP_WRITE | FILE_MAP_READ, 0, 0, 16));
++    }
++  }
++  ~PreviewProgress()
++  {
++    if (words_) {
++      UnmapViewOfFile(const_cast<uint32_t *>(words_));
++    }
++    if (mapping_) {
++      CloseHandle(mapping_);
++    }
++  }
++  bool publish(uint32_t completed, bool refining)
++  {
++    if (words_) {
++      words_[2] = completed;
++      if (refining && words_[0] != words_[1]) {
++        words_[3] = 1u;
++        return true;
++      }
++    }
++    return false;
++  }
++#else
++ public:
++  bool publish(uint32_t, bool) { return false; }
++#endif
++};
++
+ void Instance::draw_viewport_image_render()
+ {
+   if (skip_render_) {
+     return;
+   }
+ 
++  static PreviewProgress progress;
++  uint32_t submitted = 0;
++  const bool profile_draw = std::getenv("SY_RENDER_PREVIEW_TIMING") != nullptr;
++  const double draw_start = profile_draw ? BLI_time_now_seconds() : 0.0;
+   do {
+     /* Render at least once to blit the finished image. */
+     this->render_sample();
++    if (progress.publish(++submitted, !sampling.finished_viewport())) {
++      sampling.reset();
++      film.invalidate_lighting_history();
++      raytracing.invalidate_lighting_history();
++      volume.invalidate_lighting_history();
++      break;
++    }
+   } while (!sampling.finished_viewport());
++  if (profile_draw) {
++    std::printf("SY_TIMING draw_samples %.6f\n", BLI_time_now_seconds() - draw_start);
++    std::fflush(stdout);
++  }
+   velocity.step_swap();
+ 
+   if (is_viewport_compositor_enabled) {
+--- a/source/blender/draw/engines/sy_render/sy_render_raytrace.cc
++++ b/source/blender/draw/engines/sy_render/sy_render_raytrace.cc
+@@ -122,8 +122,9 @@
+     pass.barrier(GPU_BARRIER_SHADER_STORAGE | GPU_BARRIER_TEXTURE_FETCH |
+                  GPU_BARRIER_SHADER_IMAGE_ACCESS);
+   }
+-  /* Tracing. */
+-  {
++  /* Match the submission predicates. Planar and fallback shaders are compiled
++   * on demand by static_shader_get, outside the common screen group. */
++  if (tracing_method_ == RAYTRACE_EEVEE_METHOD_SCREEN && inst_.planar_probes.enabled()) {
+     PassSimple &pass = trace_planar_ps_;
+     pass.init();
+     GPUShader *sh = inst_.shaders.static_shader_get(RAY_TRACE_PLANAR);
+@@ -144,15 +145,12 @@
+     pass.dispatch(raytrace_tracing_dispatch_buf_);
+     pass.barrier(GPU_BARRIER_SHADER_IMAGE_ACCESS);
+   }
+-  {
++  if (tracing_method_ == RAYTRACE_EEVEE_METHOD_SCREEN) {
+     PassSimple &pass = trace_screen_ps_;
+     pass.init();
+     GPUShader *sh = inst_.shaders.static_shader_get(RAY_TRACE_SCREEN);
+     pass.specialize_constant(sh, "internal_glass", inst_.settings.internal_glass);
+     pass.specialize_constant(sh, "glass_recovery", inst_.settings.glass_recovery);
+-    pass.specialize_constant(
+-        sh, "trace_refraction", reinterpret_cast<bool *>(&data_.trace_refraction));
+-    pass.specialize_constant(sh, "closure_index", &data_.closure_index);
+     pass.specialize_constant(sh, "world_emission_reflections", inst_.settings.world_emission_reflections);
+     pass.specialize_constant(sh, "world_surface_transport", inst_.settings.world_surface_transport);
+     inst_.world_rays.specialize_materials(pass,sh);
+@@ -179,12 +177,11 @@
+     pass.dispatch(raytrace_tracing_dispatch_buf_);
+     pass.barrier(GPU_BARRIER_SHADER_IMAGE_ACCESS);
+   }
+-  {
++  if (tracing_method_ != RAYTRACE_EEVEE_METHOD_SCREEN) {
+     PassSimple &pass = trace_fallback_ps_;
+     pass.init();
+     GPUShader *sh = inst_.shaders.static_shader_get(RAY_TRACE_FALLBACK);
+     pass.specialize_constant(sh, "glass_recovery", inst_.settings.glass_recovery);
+-    pass.specialize_constant(sh, "closure_index", &data_.closure_index);
+     pass.specialize_constant(sh, "world_emission_reflections", inst_.settings.world_emission_reflections);
+     pass.specialize_constant(sh, "world_surface_transport", inst_.settings.world_surface_transport);
+     inst_.world_rays.specialize_materials(pass,sh);
+@@ -272,7 +269,7 @@
+     pass.dispatch(raytrace_denoise_dispatch_buf_);
+     pass.barrier(GPU_BARRIER_SHADER_IMAGE_ACCESS);
+   }
+-  {
++  if (use_fast_gi()) {
+     PassSimple &pass = horizon_schedule_ps_;
+     /* Reuse tile compaction shader but feed it with horizon scan specific buffers. */
+     GPUShader *sh = inst_.shaders.static_shader_get(RAY_TILE_COMPACT);
+@@ -290,7 +287,7 @@
+     pass.dispatch(&horizon_schedule_dispatch_size_);
+     pass.barrier(GPU_BARRIER_SHADER_STORAGE);
+   }
+-  {
++  if (use_fast_gi()) {
+     PassSimple &pass = horizon_setup_ps_;
+     pass.init();
+     pass.shader_set(inst_.shaders.static_shader_get(HORIZON_SETUP));
+@@ -305,7 +302,7 @@
+     pass.dispatch(&horizon_tracing_dispatch_size_);
+     pass.barrier(GPU_BARRIER_SHADER_IMAGE_ACCESS);
+   }
+-  {
++  if (use_fast_gi()) {
+     PassSimple &pass = horizon_scan_ps_;
+     pass.init();
+     GPUShader *sh = inst_.shaders.static_shader_get(HORIZON_SCAN);
+@@ -328,7 +325,7 @@
+     pass.dispatch(horizon_tracing_dispatch_buf_);
+     pass.barrier(GPU_BARRIER_TEXTURE_FETCH);
+   }
+-  {
++  if (use_fast_gi()) {
+     PassSimple &pass = horizon_denoise_ps_;
+     pass.init();
+     GPUShader *sh = inst_.shaders.static_shader_get(HORIZON_DENOISE);
+@@ -349,7 +346,7 @@
+     pass.dispatch(horizon_tracing_dispatch_buf_);
+     pass.barrier(GPU_BARRIER_TEXTURE_FETCH);
+   }
+-  {
++  if (use_fast_gi()) {
+     PassSimple &pass = horizon_resolve_ps_;
+     pass.init();
+     GPUShader *sh = inst_.shaders.static_shader_get(HORIZON_RESOLVE);
+@@ -402,12 +399,11 @@
+       if (inst_.planar_probes.enabled()) {
+         inst_.manager->warm_shader_specialization(trace_planar_ps_);
+       }
+-      for (int j : IndexRange(2)) {
+-        data_.trace_refraction = bool(j);
++      if (i == 0) {
+         inst_.manager->warm_shader_specialization(trace_screen_ps_);
+       }
+     }
+-    else {
++    else if (i == 0) {
+       inst_.manager->warm_shader_specialization(trace_fallback_ps_);
+     }
+     if (use_spatial_denoise) {
+--- a/source/blender/draw/engines/sy_render/sy_render_shader.cc
++++ b/source/blender/draw/engines/sy_render/sy_render_shader.cc
+@@ -105,6 +105,10 @@
+   };
+ 
+ #define AS_SPAN(arr) Span<eShaderType>(arr, ARRAY_SIZE(arr))
++  if (!block_until_ready && (request_bits & RAYTRACING_SHADERS)) {
++    /* SY world transport is particularly expensive on a cold OpenGL cache. */
++    shaders_[RAY_TRACE_SCREEN].ensure_compile_async();
++  }
+   {
+     /* These are the slowest shaders by far. Submitting them first make sure they overlap with
+      * other shaders compilation. */
+@@ -197,8 +201,6 @@
+                                        RAY_GENERATE,
+                                        RAY_TILE_CLASSIFY,
+                                        RAY_TILE_COMPACT,
+-                                       RAY_TRACE_FALLBACK,
+-                                       RAY_TRACE_PLANAR,
+                                        RAY_TRACE_SCREEN};
+     request(RAYTRACING_SHADERS, AS_SPAN(shader_list));
+   }
+--- a/source/blender/draw/engines/sy_render/sy_render_shader_shared.hh
++++ b/source/blender/draw/engines/sy_render/sy_render_shader_shared.hh
+@@ -2026,6 +2026,16 @@
+ };
+ BLI_STATIC_ASSERT_ALIGN(SYWorldRayNode, 16)
+ 
++/* Keep all six float bounds. Leaves hold the first primitive and count - 1
++ * in one word. The sentinel lies beyond the addressable triangle SSBO. */
++struct SYWorldPackedNode {
++  packed_float3 bounds_min;
++  int escape_index;
++  packed_float3 bounds_max;
++  uint leaf;
++};
++BLI_STATIC_ASSERT_ALIGN(SYWorldPackedNode, 16)
++
+ struct RayTraceData {
+   /** Unzoomed active camera film, independent of viewport framing. */
+   float4x4 camera_film_persmat;
+--- a/source/blender/draw/engines/sy_render/sy_render_view.cc
++++ b/source/blender/draw/engines/sy_render/sy_render_view.cc
+@@ -17,7 +17,11 @@
+ 
+ #include "DRW_render.hh"
+ 
++#include "BLI_time.h"
+ #include "GPU_debug.hh"
++#include "GPU_state.hh"
++#include <cstdio>
++#include <cstdlib>
+ 
+ #include "sy_render_instance.hh"
+ 
+@@ -126,7 +130,24 @@
+ 
+   inst_.hiz_buffer.set_source(&inst_.render_buffers.depth_tx);
+ 
++  /* Explicit opt-in profiling only. Synchronization would perturb normal navigation. */
++  const bool gpu_timing = inst_.is_viewport_image_render &&
++                          std::getenv("SY_RENDER_GPU_TIMING") != nullptr;
++  double stamp = 0.0;
++  auto mark = [&](const char *name) {
++    if (gpu_timing) {
++      GPU_finish();
++      const double now = BLI_time_now_seconds();
++      if (name) {
++        std::printf("SY_GPU %s %.6f\n", name, now - stamp);
++        std::fflush(stdout);
++      }
++      stamp = now;
++    }
++  };
++  mark(nullptr);
+   inst_.volume.draw_prepass(main_view_);
++  mark("volume_prepass");
+ 
+   /* TODO(Miguel Pozo): Deferred and forward prepass should happen before the GBuffer pass. */
+   inst_.pipelines.deferred.render(main_view_,
+@@ -138,11 +159,14 @@
+                                   rt_buffer_opaque_,
+                                   rt_buffer_refract_);
+ 
++  mark("deferred");
+   inst_.pipelines.background.render(render_view_, combined_fb_);
+ 
+   inst_.gbuffer.release();
+ 
++  mark("background");
+   inst_.volume.draw_compute(main_view_, extent_);
++  mark("volume_compute");
+ 
+   inst_.ambient_occlusion.render_pass(render_view_);
+ 
+@@ -159,6 +183,7 @@
+ 
+   GPUTexture *combined_final_tx = render_postfx(rbufs.combined_tx);
+   inst_.film.accumulate(jitter_view_, combined_final_tx);
++  mark("resolve_forward_film");
+ 
+   rbufs.release();
+   postfx_tx_.release();
+--- a/source/blender/draw/engines/sy_render/sy_render_volume.cc
++++ b/source/blender/draw/engines/sy_render/sy_render_volume.cc
+@@ -540,9 +540,11 @@
+   }
+   else {
+     scatter_ps_.init();
+-    scatter_ps_.shader_set(inst_.shaders.static_shader_get(reuse_image_extinction_ ?
+-                                VOLUME_SCATTER_IMAGE_EXTINCTION :
+-                                (use_lights_ ? VOLUME_SCATTER_WITH_LIGHTS : VOLUME_SCATTER)));
++    GPUShader *scatter_shader = inst_.shaders.static_shader_get(
++        reuse_image_extinction_ ? VOLUME_SCATTER_IMAGE_EXTINCTION :
++                                  (use_lights_ ? VOLUME_SCATTER_WITH_LIGHTS : VOLUME_SCATTER));
++    scatter_ps_.specialize_constant(scatter_shader, "sy_use_light_clusters", use_light_clusters_);
++    scatter_ps_.shader_set(scatter_shader);
+     if (reuse_image_extinction_) {
+       scatter_ps_.bind_image("sy_extinction_reset_img", &image_extinction_reset_tx_);
+       scatter_ps_.bind_ssbo("sy_extinction_dispatch", &image_extinction_dispatch_);
+@@ -552,7 +554,6 @@
+     scatter_ps_.bind_ssbo("sy_volume_clusters", &light_clusters_);
+     scatter_ps_.bind_ssbo("sy_cluster_audit", &cluster_audit_);
+     scatter_ps_.push_constant("sy_cluster_words", &cluster_word_count_);
+-    scatter_ps_.push_constant("sy_use_light_clusters", &use_light_clusters_);
+     scatter_ps_.bind_resources(inst_.sphere_probes);
+     scatter_ps_.bind_resources(inst_.volume_probes);
+     scatter_ps_.bind_resources(inst_.shadows);
+@@ -590,13 +591,14 @@
+     image_reference_extinction_tx_.ensure_3d(GPU_R11F_G11F_B10F, data_.tex_size, usage);
+     image_reference_raw_tx_.ensure_3d(GPU_R11F_G11F_B10F, data_.tex_size, usage);
+     image_extinction_audit_.clear_to_zero();
++    image_reference_ps_.specialize_constant(inst_.shaders.static_shader_get(VOLUME_SCATTER_WITH_LIGHTS),
++                                       "sy_use_light_clusters", use_light_clusters_);
+     image_reference_ps_.shader_set(inst_.shaders.static_shader_get(VOLUME_SCATTER_WITH_LIGHTS));
+     image_reference_ps_.bind_resources(inst_.lights);
+     inst_.lights.bind_volume_indices(image_reference_ps_);
+     image_reference_ps_.bind_ssbo("sy_volume_clusters", &light_clusters_);
+     image_reference_ps_.bind_ssbo("sy_cluster_audit", &cluster_audit_);
+     image_reference_ps_.push_constant("sy_cluster_words", &cluster_word_count_);
+-    image_reference_ps_.push_constant("sy_use_light_clusters", &use_light_clusters_);
+     image_reference_ps_.bind_resources(inst_.sphere_probes);
+     image_reference_ps_.bind_resources(inst_.volume_probes);
+     image_reference_ps_.bind_resources(inst_.shadows);
+@@ -647,13 +649,14 @@
+                 static_cast<unsigned long long>(uint64_t(data_.tex_size.x) * data_.tex_size.y *
+                                                 data_.tex_size.z * 8));
+     absorption_history_audit_.clear_to_zero();
++    absorption_reference_ps_.specialize_constant(inst_.shaders.static_shader_get(VOLUME_SCATTER),
++                                       "sy_use_light_clusters", use_light_clusters_);
+     absorption_reference_ps_.shader_set(inst_.shaders.static_shader_get(VOLUME_SCATTER));
+     absorption_reference_ps_.bind_resources(inst_.lights);
+     inst_.lights.bind_volume_indices(absorption_reference_ps_);
+     absorption_reference_ps_.bind_ssbo("sy_volume_clusters", &light_clusters_);
+     absorption_reference_ps_.bind_ssbo("sy_cluster_audit", &cluster_audit_);
+     absorption_reference_ps_.push_constant("sy_cluster_words", &cluster_word_count_);
+-    absorption_reference_ps_.push_constant("sy_use_light_clusters", &use_light_clusters_);
+     absorption_reference_ps_.bind_resources(inst_.sphere_probes);
+     absorption_reference_ps_.bind_resources(inst_.volume_probes);
+     absorption_reference_ps_.bind_resources(inst_.shadows);
+--- a/source/blender/draw/engines/sy_render/sy_render_world_raytrace.cc
++++ b/source/blender/draw/engines/sy_render/sy_render_world_raytrace.cc
+@@ -397,6 +397,29 @@
+   cached.visibility = ob->visibility_flag;
+   UNUSED_VARS(ref);
+ }
++void WorldRayModule::upload_nodes()
++{
++  static_assert(sizeof(SYWorldPackedNode) == 32);
++  packed_nodes_.clear();
++  if (packed_nodes_.as_span().size() < nodes_.size()) {
++    packed_nodes_.resize(nodes_.size());
++  }
++  for (const SYWorldRayNode &src : nodes_) {
++    SYWorldPackedNode gpu_node = {};
++    gpu_node.bounds_min = src.bounds_min;
++    gpu_node.bounds_max = src.bounds_max;
++    gpu_node.escape_index = src.escape_index;
++    gpu_node.leaf = 0xffffffffu;
++    if (src.triangle_count > 0) {
++      BLI_assert(src.triangle_count <= 4 && src.triangle_index >= 0 &&
++                 uint(src.triangle_index) < 0x3fffffffu);
++      gpu_node.leaf = (uint(src.triangle_index) << 2u) | uint(src.triangle_count - 1);
++    }
++    packed_nodes_.append(gpu_node);
++  }
++  packed_nodes_.push_update();
++}
++
+ void WorldRayModule::rebuild()
+ {
+   for (WorldRayMesh &cached : meshes_.values()) {
+@@ -433,6 +456,7 @@
+               .lookup_or_default<float2>(mat.uv_map, bke::AttrDomain::Corner, float2(0))
+               .varray);
+     }
++    cached.triangles.reserve(tris.size());
+     for (const int i : tris.index_range()) {
+       const int material_index = std::clamp(
+           materials[faces[i]], 0, int(cached.materials.size()) - 1);
+@@ -481,7 +505,6 @@
+   inst_.film.invalidate_lighting_history();
+   inst_.raytracing.invalidate_lighting_history();
+   inst_.volume.invalidate_lighting_history();
+-  triangles_.clear();
+   materials_.clear();
+   Vector<ObjectKey> ordered_meshes;
+   for (auto item : meshes_.items()) {
+@@ -490,6 +513,14 @@
+   std::sort(ordered_meshes.begin(), ordered_meshes.end(), [](const ObjectKey &a, const ObjectKey &b) {
+     return a.stable_less(b);
+   });
++  /* Keep one source array. The previous route materialized an extra copy
++   * of every 128-byte record in the upload buffer before sorting. */
++  int64_t total = 0;
++  for (const ObjectKey &key : ordered_meshes) {
++    total += meshes_.lookup(key).triangles.size();
++  }
++  Vector<SYWorldRayTriangle> unsorted_triangles;
++  unsorted_triangles.reserve(total);
+   for (const ObjectKey &key : ordered_meshes) {
+     const WorldRayMesh &mesh = meshes_.lookup(key);
+     const int offset = int(materials_.size());
+@@ -498,53 +529,42 @@
+     }
+     for (SYWorldRayTriangle triangle : mesh.triangles) {
+       triangle.normal0.w += float(offset);
+-      triangles_.append(triangle);
+-    }
+-  }
+-  Vector<SYWorldRayTriangle> unsorted_triangles;
+-  for (int i = 0; i < triangles_.size(); i++) {
+-    unsorted_triangles.append(triangles_[i]);
+-  }
+-  triangle_count_ = int(triangles_.size());
++      unsorted_triangles.append(triangle);
++    }
++  }
++  triangle_count_ = int(unsorted_triangles.size());
+   /* Diagnostic reference rebuilds both representations from the same selected
+    * primitive array. Normal refit policy and GPU memory are unchanged. */
+   bool refit = triangle_order_.size() == triangle_count_ && node_count_ > 0 &&
+                !audit_tree_ && !std::getenv("SY_RENDER_DISABLE_WORLD_REFIT");
+   Vector<int> order;
+   Vector<float3> centroids;
+-  for (int i = 0; i < triangle_count_; i++) {
+-    order.append(i);
+-    const SYWorldRayTriangle &t = triangles_[i];
+-    centroids.append(t.origin.xyz() + (t.edge1.xyz() + t.edge2.xyz()) / 3.0f);
+-  }
+-  Vector<SYWorldRayTriangle> ordered_triangles;
+-  std::function<void(int, int)> build = [&](int begin, int end) {
++  /* Only split keys are needed by internal nodes. Merge raw, unpadded
++   * child bounds, then apply each node's original independent padding. */
++  using Bounds = std::pair<float3, float3>;
++  std::function<Bounds(int, int)> build = [&](int begin, int end) -> Bounds {
+     const int node_index = int(nodes_.size());
+     SYWorldRayNode node = {};
+-    float3 lower(FLT_MAX), upper(-FLT_MAX), cmin(FLT_MAX), cmax(-FLT_MAX);
+-    for (int i = begin; i < end; i++) {
+-      const SYWorldRayTriangle &t = triangles_[order[i]];
+-      const float3 a = t.origin.xyz(), b = a + t.edge1.xyz(), c = a + t.edge2.xyz();
+-      lower = math::min(lower, math::min(a, math::min(b, c)));
+-      upper = math::max(upper, math::max(a, math::max(b, c)));
+-      cmin = math::min(cmin, centroids[order[i]]);
+-      cmax = math::max(cmax, centroids[order[i]]);
+-    }
+-    const float padding = 1e-5f *
+-                          (1.0f + math::reduce_max(math::max(math::abs(lower), math::abs(upper))));
+-    node.bounds_min = lower - float3(padding);
+-    node.bounds_max = upper + float3(padding);
+     node.triangle_index = -1;
+     nodes_.append(node);
++    float3 lower(FLT_MAX), upper(-FLT_MAX);
+     if (end - begin <= 4) {
+-      nodes_[node_index].triangle_index = int(ordered_triangles.size());
++      nodes_[node_index].triangle_index = int(triangle_order_.size());
+       nodes_[node_index].triangle_count = end - begin;
+       for (int i = begin; i < end; i++) {
+-        ordered_triangles.append(unsorted_triangles[order[i]]);
++        const SYWorldRayTriangle &t = unsorted_triangles[order[i]];
++        const float3 a = t.origin.xyz(), b = a + t.edge1.xyz(), c = a + t.edge2.xyz();
++        lower = math::min(lower, math::min(a, math::min(b, c)));
++        upper = math::max(upper, math::max(a, math::max(b, c)));
+         triangle_order_.append(order[i]);
+       }
+     }
+     else {
++      float3 cmin(FLT_MAX), cmax(-FLT_MAX);
++      for (int i = begin; i < end; i++) {
++        cmin = math::min(cmin, centroids[order[i]]);
++        cmax = math::max(cmax, centroids[order[i]]);
++      }
+       const float3 extent = cmax - cmin;
+       const int axis = (extent.x > extent.y && extent.x > extent.z) ?
+                            0 :
+@@ -557,10 +577,17 @@
+                          return centroids[a][axis] == centroids[b][axis] ?
+                                     a < b : centroids[a][axis] < centroids[b][axis];
+                        });
+-      build(begin, middle);
+-      build(middle, end);
+-    }
++      const Bounds left = build(begin, middle);
++      const Bounds right = build(middle, end);
++      lower = math::min(left.first, right.first);
++      upper = math::max(left.second, right.second);
++    }
++    const float padding = 1e-5f *
++                          (1.0f + math::reduce_max(math::max(math::abs(lower), math::abs(upper))));
++    nodes_[node_index].bounds_min = lower - float3(padding);
++    nodes_[node_index].bounds_max = upper + float3(padding);
+     nodes_[node_index].escape_index = int(nodes_.size());
++    return {lower, upper};
+   };
+   /* Deformation/transform/material updates can retain the exact leaf
+    * permutation. Refit every bound bottom-up; a growing hierarchy is rebuilt
+@@ -574,15 +601,12 @@
+     for (int i = 0; i < node_count_; i++) {
+       old_cost += area(nodes_[i]);
+     }
+-    for (int i : triangle_order_) {
+-      ordered_triangles.append(unsorted_triangles[i]);
+-    }
+     for (int i = node_count_ - 1; i >= 0; i--) {
+       SYWorldRayNode &node = nodes_[i];
+       float3 lo(FLT_MAX), hi(-FLT_MAX);
+       if (node.triangle_index >= 0) {
+         for (int j = 0; j < node.triangle_count; j++) {
+-          const SYWorldRayTriangle &tri = ordered_triangles[node.triangle_index + j];
++          const SYWorldRayTriangle &tri = unsorted_triangles[triangle_order_[node.triangle_index + j]];
+           const float3 a = tri.origin.xyz(), b = a + tri.edge1.xyz(), c = a + tri.edge2.xyz();
+           lo = math::min(lo, math::min(a, math::min(b, c)));
+           hi = math::max(hi, math::max(a, math::max(b, c)));
+@@ -603,13 +627,21 @@
+     }
+     if (new_cost > std::max(1e-20, old_cost) * 2.0) {
+       refit = false;
+-      ordered_triangles.clear();
+     }
+   }
+   if (!refit) {
+     nodes_.clear();
+     triangle_order_.clear();
+     if (triangle_count_ > 0) {
++      /* A successful refit never needs centroid sorting. */
++      order.reserve(triangle_count_);
++      centroids.reserve(triangle_count_);
++      triangle_order_.reserve(triangle_count_);
++      for (int i = 0; i < triangle_count_; i++) {
++        order.append(i);
++        const SYWorldRayTriangle &t = unsorted_triangles[i];
++        centroids.append(t.origin.xyz() + (t.edge1.xyz() + t.edge2.xyz()) / 3.0f);
++      }
+       build(0, triangle_count_);
+     }
+   }
+@@ -642,8 +674,25 @@
+                 int(optimize_tree_), int(refit), static_cast<long long>(nodes_.size()));
+     std::fflush(stdout);
+   }
+-  triangles_.clear();
+-  triangles_.extend(ordered_triangles);
++  /* One allocation. Intersection kernels read 3 contiguous float4s per
++   * primitive. Fetch the remaining 5 only when shading a confirmed hit.
++   * Mirror the shadow set in the previously unused first edge w lane. */
++  const int64_t count = triangle_count_;
++  if (triangles_.size() < count * 8) {
++    triangles_.resize(count * 8);
++  }
++  for (int64_t i = 0; i < count; i++) {
++    const SYWorldRayTriangle &t = unsorted_triangles[triangle_order_[i]];
++    triangles_[3 * i] = t.origin;
++    triangles_[3 * i + 1] = float4(t.edge1.xyz(), t.normal2.w);
++    triangles_[3 * i + 2] = t.edge2;
++    const int64_t attr = count * 3 + 5 * i;
++    triangles_[attr] = t.normal0;
++    triangles_[attr + 1] = t.normal1;
++    triangles_[attr + 2] = t.normal2;
++    triangles_[attr + 3] = t.uv01;
++    triangles_[attr + 4] = t.uv2;
++  }
+   node_count_ = int(nodes_.size());
+   if (audit_tree_ && node_count_ > 0) {
+     BLI_assert(audit_reference.size() == size_t(node_count_));
+@@ -661,7 +710,6 @@
+       node.escape_index += node_count_;
+       nodes_.append(node);
+     }
+-    nodes_[0]._pad0 = node_count_;
+     std::printf("SY_WORLD_BVH_AUDIT_REFERENCE nodes=%d fault=%d\n", node_count_, int(fault));
+     std::fflush(stdout);
+   }
+@@ -676,10 +724,10 @@
+   if (nodes_.is_empty()) {
+     nodes_.append(SYWorldRayNode{});
+   }
+-  if (triangles_.is_empty()) {
+-    triangles_.append(SYWorldRayTriangle{});
+-  }
+-  nodes_.push_update();
++  if (triangle_count_ == 0) {
++    triangles_[0] = float4(0.0f);
++  }
++  upload_nodes();
+   if (materials_.is_empty()) {
+     materials_.append(SYWorldRayMaterial{});
+   }
+@@ -687,8 +735,8 @@
+   triangles_.push_update();
+   if (std::getenv("SY_RENDER_WORLD_TRACE_STATS")) {
+     std::printf("SY_WORLD_STORAGE nodes_bytes=%zu triangles_bytes=%zu materials_bytes=%zu\n",
+-                size_t(nodes_.size()) * sizeof(SYWorldRayNode),
+-                size_t(triangles_.size()) * sizeof(SYWorldRayTriangle),
++                size_t(packed_nodes_.size()) * sizeof(SYWorldPackedNode),
++                size_t(triangles_.size()) * sizeof(float4),
+                 size_t(materials_.size()) * sizeof(SYWorldRayMaterial));
+   }
+   dirty_ = false;
+@@ -738,16 +786,17 @@
+     node_count_ = triangle_count_ = 0;
+     dirty_ = true;
+     nodes_.clear();
+-    triangles_.clear();
+-    nodes_.clear_and_trim();
+-    triangles_.clear_and_trim();
++    nodes_.clear_and_shrink();
++    packed_nodes_.clear();
++    packed_nodes_.clear_and_trim();
++    triangles_.trim_to_next_power_of_2(16);
+     materials_.clear();
+     materials_.clear_and_trim();
+     materials_.append(SYWorldRayMaterial{});
+     materials_.push_update();
+     nodes_.append(SYWorldRayNode{});
+-    triangles_.append(SYWorldRayTriangle{});
+-    nodes_.push_update();
++    triangles_[0] = float4(0.0f);
++    upload_nodes();
+     triangles_.push_update();
+     return;
+   }
+--- a/source/blender/draw/engines/sy_render/sy_render_world_raytrace.hh
++++ b/source/blender/draw/engines/sy_render/sy_render_world_raytrace.hh
+@@ -41,8 +41,10 @@
+   Map<ObjectKey, WorldRayMesh> meshes_;
+   WorldTextureModule textures_;
+   Vector<int> triangle_order_;
+-  draw::StorageVectorBuffer<SYWorldRayNode, 16> nodes_ = {"SY world ray nodes"};
+-  draw::StorageVectorBuffer<SYWorldRayTriangle, 16> triangles_ = {"SY world ray triangles"};
++  Vector<SYWorldRayNode> nodes_;
++  draw::StorageVectorBuffer<SYWorldPackedNode, 16> packed_nodes_ = {"SY world ray nodes"};
++  void upload_nodes();
++  draw::StorageArrayBuffer<float4, 16> triangles_ = {"SY world ray triangles"};
+   draw::StorageVectorBuffer<SYWorldRayMaterial, 16> materials_ = {"SY world PBR materials"};
+   draw::StorageArrayBuffer<uint32_t, 8> audit_queries_ = {"SY world BVH audit"};
+   bool audit_tree_ = false;
+@@ -75,11 +77,12 @@
+   template<typename PassType> void bind_resources(PassType &pass)
+   {
+     textures_.bind_resources(pass);
+-    pass.bind_ssbo("sy_world_nodes", &nodes_);
++    pass.bind_ssbo("sy_world_nodes", &packed_nodes_);
+     pass.bind_ssbo("sy_world_bvh_audit", &audit_queries_);
+     pass.bind_ssbo("sy_world_triangles", &triangles_);
+     pass.bind_ssbo("sy_world_materials", &materials_);
+     pass.push_constant("sy_world_node_count", &node_count_);
++    pass.push_constant("sy_world_triangle_count", &triangle_count_);
+   }
+ };
+ }  // namespace blender::sy_render

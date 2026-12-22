@@ -1,0 +1,1516 @@
+{
+  "platform": "Windows 11 / official Blender 4.5.5 / OpenGL / NVIDIA RTX 3050 Laptop 4GB",
+  "note": "First observation with the release preview binary, using existing driver caches. No cache was cleared. All paired baselines used the previous 0.2.2 package.",
+  "final": {
+    "portrait": {
+      "values": 648000,
+      "changed": 0,
+      "mean": 0.0,
+      "max": 0.0,
+      "p999": 0.0
+    },
+    "glass": {
+      "values": 648000,
+      "changed": 0,
+      "mean": 0.0,
+      "max": 0.0,
+      "p999": 0.0
+    },
+    "fire": {
+      "values": 648000,
+      "changed": 0,
+      "mean": 0.0,
+      "max": 0.0,
+      "p999": 0.0
+    },
+    "fog": {
+      "values": 648000,
+      "changed": 0,
+      "mean": 0.0,
+      "max": 0.0,
+      "p999": 0.0
+    }
+  },
+  "fog": {
+    "a": {
+      "runs": {
+        "v022_fog_a": {
+          "count": 26,
+          "input": 105,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 6.5,
+          "latency": [
+            242.23000000347383,
+            317.02614999812795
+          ],
+          "peak": 2471,
+          "startup": {
+            "worker_to_script": 2.4966,
+            "scene_open": 0.0207,
+            "prepare": 1.2375,
+            "draw": 1.2317,
+            "readback": 0.0092,
+            "transfer": 0.0075
+          },
+          "first": 5.290323000022909,
+          "settle": 4.797119199996814,
+          "move_draw": 0.009015799994813278,
+          "move_read": 0.14114629999676254,
+          "move_copy": 0.0012205999955767766,
+          "moved": 26,
+          "cancelled": 0
+        },
+        "package_fog_a": {
+          "count": 34,
+          "input": 162,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 8.5,
+          "latency": [
+            154.484250000678,
+            190.3357850052998
+          ],
+          "peak": 2480,
+          "startup": {
+            "worker_to_script": 2.5226,
+            "scene_open": 0.0199,
+            "prepare": 1.0286,
+            "draw": 0.8611,
+            "readback": 0.0065,
+            "transfer": 0.0064
+          },
+          "first": 4.709077900013654,
+          "settle": 4.261347299994668,
+          "move_draw": 0.008501999996951781,
+          "move_read": 0.11025115000666119,
+          "move_copy": 0.0011959999974351376,
+          "moved": 34,
+          "cancelled": 0
+        },
+        "eevee_fog_a": {
+          "count": 236,
+          "input": 236,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 59.0,
+          "latency": [
+            5.095650005387142,
+            7.632599998032674
+          ],
+          "peak": 2281
+        }
+      },
+      "delta": {
+        "warm": {
+          "values": 3686400,
+          "changed": 10190,
+          "mean": 2.704477972454495e-07,
+          "max": 0.001953125,
+          "p999": 0.0001220703125
+        },
+        "settle": {
+          "values": 3686400,
+          "changed": 49592,
+          "mean": 3.517864065037833e-07,
+          "max": 0.0009765625,
+          "p999": 6.103515625e-05
+        }
+      }
+    },
+    "b": {
+      "runs": {
+        "v022_fog_b": {
+          "count": 26,
+          "input": 142,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 6.5,
+          "latency": [
+            231.21264998917468,
+            279.56014999654144
+          ],
+          "peak": 2468,
+          "startup": {
+            "worker_to_script": 2.4712,
+            "scene_open": 0.0181,
+            "prepare": 1.1245,
+            "draw": 1.0162,
+            "readback": 0.008,
+            "transfer": 0.0069
+          },
+          "first": 4.908081599976867,
+          "settle": 4.854572199983522,
+          "move_draw": 0.00814144998730626,
+          "move_read": 0.14631319999170955,
+          "move_copy": 0.001157249993411824,
+          "moved": 26,
+          "cancelled": 0
+        },
+        "package_fog_b": {
+          "count": 33,
+          "input": 172,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 8.25,
+          "latency": [
+            155.1200000103563,
+            216.3163400022313
+          ],
+          "peak": 2465,
+          "startup": {
+            "worker_to_script": 2.4049,
+            "scene_open": 0.0173,
+            "prepare": 1.027,
+            "draw": 0.8455,
+            "readback": 0.0066,
+            "transfer": 0.0078
+          },
+          "first": 4.5713531999790575,
+          "settle": 4.3054165999928955,
+          "move_draw": 0.008223400014685467,
+          "move_read": 0.11401660001138225,
+          "move_copy": 0.0011547000030986965,
+          "moved": 33,
+          "cancelled": 0
+        },
+        "eevee_fog_b": {
+          "count": 257,
+          "input": 257,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 64.25,
+          "latency": [
+            5.512599978828803,
+            6.53769999044016
+          ],
+          "peak": 2278
+        }
+      },
+      "delta": {
+        "warm": {
+          "values": 3686400,
+          "changed": 12963,
+          "mean": 3.453178538216485e-07,
+          "max": 0.001953125,
+          "p999": 0.0001220703125
+        },
+        "settle": {
+          "values": 3686400,
+          "changed": 45869,
+          "mean": 3.261983187662231e-07,
+          "max": 0.0013427734375,
+          "p999": 6.103515625e-05
+        }
+      }
+    },
+    "max": {
+      "runs": {
+        "v022_fog_max": {
+          "count": 56,
+          "input": 237,
+          "seconds": 4.0,
+          "size": [
+            593,
+            382
+          ],
+          "fps": 14.0,
+          "latency": [
+            98.85689998918679,
+            116.30572500143899
+          ],
+          "peak": 2995,
+          "startup": {
+            "worker_to_script": 2.4162,
+            "scene_open": 0.0188,
+            "prepare": 1.0209,
+            "draw": 1.0452,
+            "readback": 0.003,
+            "transfer": 0.0015
+          },
+          "first": 4.741917500010459,
+          "settle": 2.334076400002232,
+          "move_draw": 0.014629199999035336,
+          "move_read": 0.05502025000168942,
+          "move_copy": 0.00032649998320266604,
+          "moved": 56,
+          "cancelled": 0
+        },
+        "package_fog_max": {
+          "count": 65,
+          "input": 253,
+          "seconds": 4.0,
+          "size": [
+            593,
+            382
+          ],
+          "fps": 16.25,
+          "latency": [
+            84.16699999361299,
+            99.33865999337286
+          ],
+          "peak": 2991,
+          "startup": {
+            "worker_to_script": 2.4638,
+            "scene_open": 0.0178,
+            "prepare": 1.0351,
+            "draw": 0.7912,
+            "readback": 0.0025,
+            "transfer": 0.002
+          },
+          "first": 4.579717300017364,
+          "settle": 2.1700138000014704,
+          "move_draw": 0.01514199998928234,
+          "move_read": 0.04596970000420697,
+          "move_copy": 0.0003357000241521746,
+          "moved": 65,
+          "cancelled": 0
+        },
+        "eevee_fog_max": {
+          "count": 242,
+          "input": 242,
+          "seconds": 4.0,
+          "size": [
+            593,
+            382
+          ],
+          "fps": 60.5,
+          "latency": [
+            5.904149991692975,
+            8.748729998478664
+          ],
+          "peak": 2687
+        }
+      },
+      "delta": {
+        "warm": {
+          "values": 906104,
+          "changed": 1514,
+          "mean": 1.867892518753366e-07,
+          "max": 0.001953125,
+          "p999": 6.103515625e-05
+        },
+        "settle": {
+          "values": 906104,
+          "changed": 10146,
+          "mean": 2.530967418914868e-07,
+          "max": 0.000762939453125,
+          "p999": 6.103515625e-05
+        }
+      }
+    }
+  },
+  "sameVersionDelta": {
+    "fog": {
+      "v022": {
+        "values": 3686400,
+        "changed": 45826,
+        "mean": 3.4300765643517177e-07,
+        "max": 0.0009765625,
+        "p999": 6.103515625e-05
+      },
+      "package": {
+        "values": 3686400,
+        "changed": 49390,
+        "mean": 3.3497396442625257e-07,
+        "max": 0.0013427734375,
+        "p999": 6.103515625e-05
+      }
+    },
+    "large": {
+      "v022": {
+        "values": 3686400,
+        "changed": 69366,
+        "mean": 2.6957659671703976e-06,
+        "max": 0.0059814453125,
+        "p999": 0.00048828125
+      },
+      "package": {
+        "values": 3686400,
+        "changed": 24261,
+        "mean": 7.7931960630748e-07,
+        "max": 0.0205078125,
+        "p999": 0.000244140625
+      }
+    }
+  },
+  "large": {
+    "a": {
+      "runs": {
+        "v022_large_a": {
+          "count": 15,
+          "input": 98,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 3.75,
+          "latency": [
+            364.23229999491014,
+            400.06786999001633
+          ],
+          "peak": 2921,
+          "startup": {
+            "worker_to_script": 2.4765,
+            "scene_open": 0.1588,
+            "prepare": 1.14,
+            "draw": 5.8075,
+            "readback": 0.0077,
+            "transfer": 0.0064
+          },
+          "first": 9.940860799979419,
+          "settle": 8.606569600000512,
+          "move_draw": 0.029643299989402294,
+          "move_read": 0.22940700000617653,
+          "move_copy": 0.0012137000157963485,
+          "moved": 15,
+          "cancelled": 0
+        },
+        "package_large_a": {
+          "count": 19,
+          "input": 129,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 4.75,
+          "latency": [
+            247.00360000133514,
+            285.905409985571
+          ],
+          "peak": 2919,
+          "startup": {
+            "worker_to_script": 2.3055,
+            "scene_open": 0.1646,
+            "prepare": 1.1033,
+            "draw": 3.6157,
+            "readback": 0.0072,
+            "transfer": 0.0064
+          },
+          "first": 7.5548236000176985,
+          "settle": 5.645423699985258,
+          "move_draw": 0.028536900004837662,
+          "move_read": 0.16978170000948012,
+          "move_copy": 0.0011870000162161887,
+          "moved": 19,
+          "cancelled": 0
+        },
+        "eevee_large_a": {
+          "count": 134,
+          "input": 134,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 33.5,
+          "latency": [
+            10.20970000536181,
+            11.596535000717267
+          ],
+          "peak": 2253
+        }
+      },
+      "delta": {
+        "warm": {
+          "values": 3686400,
+          "changed": 65302,
+          "mean": 1.4073146869324975e-06,
+          "max": 0.015625,
+          "p999": 0.000244140625
+        },
+        "settle": {
+          "values": 3686400,
+          "changed": 75358,
+          "mean": 2.868179128401809e-06,
+          "max": 0.0205078125,
+          "p999": 0.00048828125
+        }
+      }
+    },
+    "b": {
+      "runs": {
+        "v022_large_b": {
+          "count": 15,
+          "input": 93,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 3.75,
+          "latency": [
+            349.7324000054505,
+            385.227960019256
+          ],
+          "peak": 2969,
+          "startup": {
+            "worker_to_script": 2.3603,
+            "scene_open": 0.1549,
+            "prepare": 1.0325,
+            "draw": 5.171,
+            "readback": 0.0084,
+            "transfer": 0.008
+          },
+          "first": 9.087824099988211,
+          "settle": 8.62416450001183,
+          "move_draw": 0.02833279999322258,
+          "move_read": 0.2283995000179857,
+          "move_copy": 0.0011713999847415835,
+          "moved": 15,
+          "cancelled": 0
+        },
+        "package_large_b": {
+          "count": 19,
+          "input": 126,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 4.75,
+          "latency": [
+            256.0539999976754,
+            334.8243500018725
+          ],
+          "peak": 2919,
+          "startup": {
+            "worker_to_script": 2.3674,
+            "scene_open": 0.1578,
+            "prepare": 1.0094,
+            "draw": 3.6891,
+            "readback": 0.0068,
+            "transfer": 0.0089
+          },
+          "first": 7.593773800006602,
+          "settle": 5.641144699999131,
+          "move_draw": 0.027355199999874458,
+          "move_read": 0.1698768999776803,
+          "move_copy": 0.001065399992512539,
+          "moved": 19,
+          "cancelled": 0
+        },
+        "eevee_large_b": {
+          "count": 157,
+          "input": 157,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 39.25,
+          "latency": [
+            9.175299986964092,
+            10.47456000233069
+          ],
+          "peak": 2240
+        }
+      },
+      "delta": {
+        "warm": {
+          "values": 3686400,
+          "changed": 13028,
+          "mean": 1.9630850551442968e-07,
+          "max": 0.002349853515625,
+          "p999": 6.103515625e-05
+        },
+        "settle": {
+          "values": 3686400,
+          "changed": 15985,
+          "mean": 4.4381840982370906e-07,
+          "max": 0.0048828125,
+          "p999": 0.0001220703125
+        }
+      }
+    }
+  },
+  "glass": {
+    "a": {
+      "runs": {
+        "v022_glass_a": {
+          "count": 73,
+          "input": 186,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 18.25,
+          "latency": [
+            87.75050000986084,
+            92.59586000116542
+          ],
+          "peak": 2363,
+          "startup": {
+            "worker_to_script": 2.5976,
+            "scene_open": 0.0088,
+            "prepare": 1.1077,
+            "draw": 0.7271,
+            "readback": 0.0065,
+            "transfer": 0.006
+          },
+          "first": 4.708785499999067,
+          "settle": 1.7033192999952007,
+          "move_draw": 0.006107599998358637,
+          "move_read": 0.047474299994064495,
+          "move_copy": 0.0011839999933727086,
+          "moved": 73,
+          "cancelled": 0
+        },
+        "package_glass_a": {
+          "count": 84,
+          "input": 175,
+          "seconds": 4.0,
+          "size": [
+            1280,
+            720
+          ],
+          "fps": 21.0,
+          "latency": [
+            76.22980000451207,
+            91.27165500685805
+          ],
+          "peak": 2408,
+          "startup": {
+            "worker_to_script": 2.3522,
+            "scene_open": 0.0092,
+            "prepare": 1.0781,
+            "draw": 0.4519,
+            "readback": 0.0085,
+            "transfer": 0.0072
+          },
+          "first": 4.153104400000302,
+          "settle": 1.4616057999955956,
+          "move_draw": 0.006186499987961724,
+          "move_read": 0.039394149993313476,
+          "move_copy": 0.0012123499909648672,
+          "moved": 84,
+          "cancelled": 0
+        }
+      },
+      "delta": {
+        "warm": {
+          "values": 3686400,
+          "changed": 32184,
+          "mean": 1.2743447182906998e-06,
+          "max": 0.0078125,
+          "p999": 0.0003662109375
+        },
+        "settle": {
+          "values": 3686400,
+          "changed": 21807,
+          "mean": 4.59750493367513e-07,
+          "max": 0.0037841796875,
+          "p999": 0.0001220703125
+        }
+      }
+    }
+  },
+  "interrupt": {
+    "v022_fog_interrupt": {
+      "errors": [],
+      "size": [
+        1280,
+        720
+      ],
+      "submitted_before": 6,
+      "first_pose": 2,
+      "next_seconds": 0.491684799984796,
+      "interrupted": 1,
+      "samples_first": 1,
+      "settled": 5.081585700012511,
+      "samples_final": 32,
+      "pass": true,
+      "converged_delta": {
+        "values": 3686400,
+        "changed": 46048,
+        "mean": 3.4351729684405857e-07,
+        "max": 0.0009765625,
+        "p999": 6.103515625e-05
+      }
+    },
+    "package_fog_interrupt": {
+      "errors": [],
+      "size": [
+        1280,
+        720
+      ],
+      "submitted_before": 9,
+      "first_pose": 2,
+      "next_seconds": 0.35430320000159554,
+      "interrupted": 1,
+      "samples_first": 1,
+      "settled": 4.363685200019972,
+      "samples_final": 32,
+      "pass": true,
+      "converged_delta": {
+        "values": 3686400,
+        "changed": 44104,
+        "mean": 2.674603213866552e-07,
+        "max": 0.0013427734375,
+        "p999": 6.103515625e-05
+      }
+    },
+    "v022_large_interrupt": {
+      "errors": [],
+      "size": [
+        1280,
+        720
+      ],
+      "submitted_before": 0,
+      "first_pose": 2,
+      "next_seconds": 0.7274287999898661,
+      "interrupted": 1,
+      "samples_first": 1,
+      "settled": 8.812185499991756,
+      "samples_final": 32,
+      "pass": true,
+      "converged_delta": {
+        "values": 3686400,
+        "changed": 78298,
+        "mean": 2.8279728980527985e-06,
+        "max": 0.00665283203125,
+        "p999": 0.00048828125
+      }
+    },
+    "package_large_interrupt": {
+      "errors": [],
+      "size": [
+        1280,
+        720
+      ],
+      "submitted_before": 6,
+      "first_pose": 2,
+      "next_seconds": 0.4785239999764599,
+      "interrupted": 1,
+      "samples_first": 1,
+      "settled": 5.6532637999916915,
+      "samples_final": 32,
+      "pass": true,
+      "converged_delta": {
+        "values": 3686400,
+        "changed": 82944,
+        "mean": 3.009195336037212e-06,
+        "max": 0.0205078125,
+        "p999": 0.00048828125
+      }
+    }
+  },
+  "startupDemo": {
+    "new_empty_cold": {
+      "images": [
+        {
+          "seconds": 44.858,
+          "pose": 1,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 45.801,
+          "pose": 1,
+          "samples": 32,
+          "final": true
+        },
+        {
+          "seconds": 46.858,
+          "pose": 2,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 46.999,
+          "pose": 2,
+          "samples": 4,
+          "final": false
+        },
+        {
+          "seconds": 47.812,
+          "pose": 2,
+          "samples": 32,
+          "final": true
+        }
+      ],
+      "timing": {
+        "worker_to_script": 8.1191,
+        "scene_open": 0.0092,
+        "prepare": 1.9226,
+        "draw": 33.9522,
+        "readback": 0.0052,
+        "transfer": 0.0043,
+        "version": "0.2.3",
+        "size": [
+          949,
+          644
+        ],
+        "launch": 0.0104,
+        "received": 44.0422,
+        "static_and_default": 33.570893,
+        "world_sync": 0.001646,
+        "draw_samples": 0.196291
+      }
+    },
+    "base_empty_warm": {
+      "images": [
+        {
+          "seconds": 5.504,
+          "pose": 1,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 6.569,
+          "pose": 1,
+          "samples": 32,
+          "final": true
+        },
+        {
+          "seconds": 7.652,
+          "pose": 2,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 7.808,
+          "pose": 2,
+          "samples": 4,
+          "final": false
+        },
+        {
+          "seconds": 8.717,
+          "pose": 2,
+          "samples": 32,
+          "final": true
+        }
+      ],
+      "timing": {
+        "worker_to_script": 2.7706,
+        "scene_open": 0.0073,
+        "prepare": 1.0881,
+        "draw": 0.7735,
+        "readback": 0.0059,
+        "transfer": 0.0055,
+        "version": "0.2.2",
+        "size": [
+          949,
+          644
+        ],
+        "launch": 0.0106,
+        "received": 4.68,
+        "static_and_default": 0.330029,
+        "world_sync": 0.002916,
+        "draw_samples": 0.242288
+      }
+    },
+    "package_empty_warm": {
+      "images": [
+        {
+          "seconds": 11.125,
+          "pose": 1,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 12.068,
+          "pose": 1,
+          "samples": 32,
+          "final": true
+        },
+        {
+          "seconds": 13.135,
+          "pose": 2,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 13.273,
+          "pose": 2,
+          "samples": 4,
+          "final": false
+        },
+        {
+          "seconds": 14.094,
+          "pose": 2,
+          "samples": 32,
+          "final": true
+        }
+      ],
+      "timing": {
+        "worker_to_script": 8.0367,
+        "scene_open": 0.0091,
+        "prepare": 1.6341,
+        "draw": 0.6112,
+        "readback": 0.0059,
+        "transfer": 0.0051,
+        "version": "0.2.3",
+        "size": [
+          949,
+          644
+        ],
+        "launch": 0.0103,
+        "received": 10.326,
+        "static_and_default": 0.157956,
+        "world_sync": 0.001476,
+        "draw_samples": 0.221606
+      }
+    },
+    "installed_empty_check": {
+      "images": [
+        {
+          "seconds": 8.539,
+          "pose": 1,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 9.468,
+          "pose": 1,
+          "samples": 32,
+          "final": true
+        },
+        {
+          "seconds": 10.537,
+          "pose": 2,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 10.66,
+          "pose": 2,
+          "samples": 4,
+          "final": false
+        },
+        {
+          "seconds": 11.466,
+          "pose": 2,
+          "samples": 32,
+          "final": true
+        }
+      ],
+      "verifiedInstalled": true,
+      "timing": {
+        "worker_to_script": 5.711,
+        "scene_open": 0.0085,
+        "prepare": 1.4966,
+        "draw": 0.4551,
+        "readback": 0.0052,
+        "transfer": 0.0052,
+        "version": "0.2.3",
+        "size": [
+          949,
+          644
+        ],
+        "launch": 0.0102,
+        "received": 7.7122,
+        "static_and_default": 0.155196,
+        "world_sync": 0.002244,
+        "draw_samples": 0.156539
+      }
+    },
+    "package_empty_repeat": {
+      "images": [
+        {
+          "seconds": 4.618,
+          "pose": 1,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 5.499,
+          "pose": 1,
+          "samples": 32,
+          "final": true
+        },
+        {
+          "seconds": 6.542,
+          "pose": 2,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 6.664,
+          "pose": 2,
+          "samples": 4,
+          "final": false
+        },
+        {
+          "seconds": 7.499,
+          "pose": 2,
+          "samples": 32,
+          "final": true
+        }
+      ],
+      "timing": {
+        "worker_to_script": 2.293,
+        "scene_open": 0.0069,
+        "prepare": 0.9795,
+        "draw": 0.4902,
+        "readback": 0.0054,
+        "transfer": 0.006,
+        "version": "0.2.3",
+        "size": [
+          949,
+          644
+        ],
+        "launch": 0.0097,
+        "received": 3.8001,
+        "static_and_default": 0.167286,
+        "world_sync": 0.001996,
+        "draw_samples": 0.18271
+      }
+    },
+    "installed_empty_repeat": {
+      "images": [
+        {
+          "seconds": 4.876,
+          "pose": 1,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 5.883,
+          "pose": 1,
+          "samples": 32,
+          "final": true
+        },
+        {
+          "seconds": 6.963,
+          "pose": 2,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 7.088,
+          "pose": 2,
+          "samples": 4,
+          "final": false
+        },
+        {
+          "seconds": 7.922,
+          "pose": 2,
+          "samples": 32,
+          "final": true
+        }
+      ],
+      "verifiedInstalled": true,
+      "timing": {
+        "worker_to_script": 2.4801,
+        "scene_open": 0.0071,
+        "prepare": 1.0159,
+        "draw": 0.5122,
+        "readback": 0.0049,
+        "transfer": 0.0051,
+        "version": "0.2.3",
+        "size": [
+          949,
+          644
+        ],
+        "launch": 0.0109,
+        "received": 4.0534,
+        "static_and_default": 0.172541,
+        "world_sync": 0.002311,
+        "draw_samples": 0.186851
+      }
+    },
+    "installed_empty_studio": {
+      "images": [
+        {
+          "seconds": 5.212,
+          "pose": 1,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 7.356,
+          "pose": 1,
+          "samples": 32,
+          "final": true
+        },
+        {
+          "seconds": 8.475,
+          "pose": 2,
+          "samples": 1,
+          "final": false
+        },
+        {
+          "seconds": 10.961,
+          "pose": 2,
+          "samples": 32,
+          "final": true
+        }
+      ],
+      "verifiedInstalled": true,
+      "timing": {
+        "worker_to_script": 2.6656,
+        "scene_open": 0.0087,
+        "prepare": 1.0551,
+        "draw": 0.6259,
+        "readback": 0.0048,
+        "transfer": 0.004,
+        "version": "0.2.3",
+        "size": [
+          949,
+          644
+        ],
+        "launch": 0.0103,
+        "received": 4.3837,
+        "static_and_default": 0.161597,
+        "world_sync": 0.030915,
+        "draw_samples": 0.271938
+      }
+    }
+  },
+  "gpu_ms_diagnostic": {
+    "fog": {
+      "volume_prepass": {
+        "median": 0.591,
+        "n": 22
+      },
+      "deferred": {
+        "median": 110.34899999999999,
+        "n": 22
+      },
+      "background": {
+        "median": 5.1925,
+        "n": 22
+      },
+      "volume_compute": {
+        "median": 1.27,
+        "n": 22
+      },
+      "resolve_forward_film": {
+        "median": 0.839,
+        "n": 22
+      }
+    },
+    "large": {
+      "volume_prepass": {
+        "median": 0.034,
+        "n": 17
+      },
+      "deferred": {
+        "median": 156.999,
+        "n": 17
+      },
+      "background": {
+        "median": 8.815,
+        "n": 17
+      },
+      "volume_compute": {
+        "median": 0.06999999999999999,
+        "n": 17
+      },
+      "resolve_forward_film": {
+        "median": 0.882,
+        "n": 17
+      }
+    }
+  },
+  "bvh_audit": {
+    "fog": {
+      "rays": 13159095,
+      "index": 0,
+      "distance": 0,
+      "bary": 0,
+      "any_hit": 4055790,
+      "reflection": 3909841,
+      "transmission": 0,
+      "diffuse": 5193464,
+      "draws": 14,
+      "reference_nodes": 131071
+    },
+    "glass": {
+      "rays": 23889583,
+      "index": 0,
+      "distance": 0,
+      "bary": 0,
+      "any_hit": 6133420,
+      "reflection": 8203672,
+      "transmission": 1128972,
+      "diffuse": 8423519,
+      "draws": 24,
+      "reference_nodes": 1023
+    }
+  },
+  "revisit": {
+    "package_fog_revisit": {
+      "kind": "fog",
+      "version": [
+        0,
+        2,
+        3
+      ],
+      "mode": "package",
+      "full": true,
+      "size": [
+        907,
+        579
+      ],
+      "results": [
+        {
+          "step": -1,
+          "seconds": 7.075186799978837,
+          "cached": false,
+          "samples": 32,
+          "final": true
+        },
+        {
+          "step": 0,
+          "seconds": 2.584818000002997,
+          "cached": false,
+          "samples": 32,
+          "final": true,
+          "sha256": "5b421ffb03e086822665aa2a1a1709a5549f625ee230217c437bd56f113aee2b"
+        },
+        {
+          "step": 1,
+          "seconds": 2.4030318000004627,
+          "cached": false,
+          "samples": 32,
+          "final": true,
+          "sha256": "f583b92b5f017806aad3e7aab844a15d882152bebdfbb904f4346295b71b66e3"
+        },
+        {
+          "step": 2,
+          "seconds": 0.009825199987972155,
+          "cached": true,
+          "samples": 32,
+          "final": true,
+          "sha256": "5b421ffb03e086822665aa2a1a1709a5549f625ee230217c437bd56f113aee2b"
+        },
+        {
+          "step": 3,
+          "seconds": 0.008612100005848333,
+          "cached": true,
+          "samples": 32,
+          "final": true,
+          "sha256": "f583b92b5f017806aad3e7aab844a15d882152bebdfbb904f4346295b71b66e3"
+        },
+        {
+          "step": 4,
+          "seconds": 2.6518397000036202,
+          "cached": false,
+          "samples": 32,
+          "final": true,
+          "sha256": "04ee178099f9310e2f45a19ce91e41f2cc67366b03dccbd237baedfb80c2a7fd"
+        }
+      ],
+      "errors": []
+    },
+    "package_large_revisit": {
+      "kind": "large",
+      "version": [
+        0,
+        2,
+        3
+      ],
+      "mode": "package",
+      "full": true,
+      "size": [
+        907,
+        579
+      ],
+      "results": [
+        {
+          "step": -1,
+          "seconds": 10.933977700013202,
+          "cached": false,
+          "samples": 32,
+          "final": true
+        },
+        {
+          "step": 0,
+          "seconds": 3.4666426999901887,
+          "cached": false,
+          "samples": 32,
+          "final": true,
+          "sha256": "dac11c4cd385a1ce92ed1024768892836b805e3675433ff7858afbce0f2af907"
+        },
+        {
+          "step": 1,
+          "seconds": 3.45121990001644,
+          "cached": false,
+          "samples": 32,
+          "final": true,
+          "sha256": "67b22831255c8d5b832542bda8974fca039b58c3db37ac3afb02b7bd29cdc0b7"
+        },
+        {
+          "step": 2,
+          "seconds": 0.007523300009779632,
+          "cached": true,
+          "samples": 32,
+          "final": true,
+          "sha256": "dac11c4cd385a1ce92ed1024768892836b805e3675433ff7858afbce0f2af907"
+        },
+        {
+          "step": 3,
+          "seconds": 0.008193599991500378,
+          "cached": true,
+          "samples": 32,
+          "final": true,
+          "sha256": "67b22831255c8d5b832542bda8974fca039b58c3db37ac3afb02b7bd29cdc0b7"
+        },
+        {
+          "step": 4,
+          "seconds": 4.404132399999071,
+          "cached": false,
+          "samples": 32,
+          "final": true,
+          "sha256": "56802f168bec72b8dd8229f67f1d6e52f7fcfaca4ff30a0e5f56b4c0250d36f3"
+        }
+      ],
+      "errors": []
+    }
+  },
+  "checks": {
+    "translations": "SAVED_OK",
+    "legacy": "PASS_MIXED_STARTUP",
+    "install": "SAVED_OK",
+    "installed_empty_restart": "PASS_RESTART_F12_STOP_REOPEN_DISABLE"
+  },
+  "interactiveFinal": {
+    "sameSessionChanged": 0,
+    "comparedToEarlierBackgroundRun": [
+      {
+        "max": 0.00024414062,
+        "count": 372,
+        "mean": 1.866729171240422e-08
+      },
+      {
+        "max": 0.00024414062,
+        "count": 372,
+        "mean": 1.866729171240422e-08
+      }
+    ]
+  },
+  "variant": {
+    "nogi": {
+      "v022_glass_nogi": {
+        "size": [
+          701,
+          464
+        ],
+        "samples": 8,
+        "meanLinearRGB": 0.11555363237857819
+      },
+      "package_glass_nogi": {
+        "size": [
+          701,
+          464
+        ],
+        "samples": 8,
+        "meanLinearRGB": 0.11555305123329163
+      },
+      "warm": {
+        "values": 1301056,
+        "changed": 17986,
+        "mean": 7.668999998396735e-06,
+        "max": 0.0145263671875,
+        "p999": 0.001953125
+      },
+      "settle": {
+        "values": 1301056,
+        "changed": 19565,
+        "mean": 5.697062319406013e-06,
+        "max": 0.006103515625,
+        "p999": 0.0013427734375
+      }
+    },
+    "norays": {
+      "v022_glass_norays": {
+        "size": [
+          701,
+          464
+        ],
+        "samples": 8,
+        "meanLinearRGB": 0.11122070252895355
+      },
+      "package_glass_norays": {
+        "size": [
+          701,
+          464
+        ],
+        "samples": 8,
+        "meanLinearRGB": 0.11122076213359833
+      },
+      "warm": {
+        "values": 1301056,
+        "changed": 0,
+        "mean": 0.0,
+        "max": 0.0,
+        "p999": 0.0
+      },
+      "settle": {
+        "values": 1301056,
+        "changed": 122,
+        "mean": 3.9757931189645183e-08,
+        "max": 0.0047607421875,
+        "p999": 0.0
+      }
+    },
+    "plane": {
+      "v022_glass_plane": {
+        "size": [
+          701,
+          464
+        ],
+        "samples": 8,
+        "meanLinearRGB": 0.11428986489772797
+      },
+      "package_glass_plane": {
+        "size": [
+          701,
+          464
+        ],
+        "samples": 8,
+        "meanLinearRGB": 0.11429018527269363
+      },
+      "warm": {
+        "values": 1301056,
+        "changed": 16109,
+        "mean": 9.00751481611417e-06,
+        "max": 0.01708984375,
+        "p999": 0.00238037109375
+      },
+      "settle": {
+        "values": 1301056,
+        "changed": 11741,
+        "mean": 4.892849677064907e-06,
+        "max": 0.006103515625,
+        "p999": 0.00140380859375
+      }
+    }
+  },
+  "edits": {
+    "object": [
+      1
+    ],
+    "light": [
+      1
+    ],
+    "material": [
+      1
+    ],
+    "review": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2
+    ],
+    "reverse": [
+      1,
+      6,
+      5,
+      4,
+      3,
+      2,
+      1,
+      6
+    ],
+    "smooth": [
+      6,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      4
+    ],
+    "seek": [
+      3
+    ],
+    "camera": [
+      3
+    ],
+    "resync": [
+      3
+    ]
+  }
+}

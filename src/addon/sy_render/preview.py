@@ -384,7 +384,7 @@ class Preview:
         import json
         try:
             stats = dict(meta['startup'])
-            stats.update(version='0.2.2', size=self.images.size,
+            stats.update(version='0.2.3', size=self.images.size,
                          launch=round(self.job.launched-self.started, 4),
                          received=round(now()-self.started, 4))
             # Only read the small prefix for the very first actual draw. Lines

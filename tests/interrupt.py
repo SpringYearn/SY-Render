@@ -14,7 +14,7 @@ sys.path.insert(0,str(Path(__file__).parent))
 from scenes import setup
 if mode=='package':
     sys.path.insert(0,str(qa/'zip-profile'/'scripts'/'addons'))
-elif mode=='v021':
+elif mode=='v022':
     sys.path.insert(0,str(Path(os.environ['SY_BASELINE']).parent))
 else:
     sys.path.insert(0,str(root/'build'))
@@ -84,7 +84,7 @@ def tick():
             info['next_seconds']=t-begin
             info['interrupted']=d.get('interrupted',0)
             info['samples_first']=d['samples']
-            if mode!='v021':assert info['interrupted']>=1,info
+            if mode!='v022':assert info['interrupted']>=1,info
             assert not d.get('cached')
             step=4
         elif step==4 and d['id']==live.id and d['final']:
