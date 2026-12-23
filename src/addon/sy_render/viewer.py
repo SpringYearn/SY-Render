@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Entry point of the bundled, isolated SY viewport. All bpy calls on main thread."""
 import ctypes
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -75,6 +74,16 @@ def apply_delta(change):
         bg = bpy.data.worlds[name].node_tree.nodes[values['node']]
         bg.inputs['Color'].default_value = values['color']
         bg.inputs['Strength'].default_value = values['strength']
+        if 'fog' in values:
+            node, pins = values['fog']
+            fog = bpy.data.worlds[name].node_tree.nodes[node]
+            if fog.type != 'VOLUME_SCATTER':
+                raise ValueError('World volume changed')
+            for index, value in pins:
+                socket = fog.inputs[index]
+                if socket.is_linked:
+                    raise ValueError('World volume connection changed')
+                socket.default_value = value
     elif kind == 'materials':
         tree = bpy.data.materials[name].node_tree
         for node, index, value in values:
@@ -93,19 +102,29 @@ def serve():
             bpy.app.version[:3] != (4,5,5) or
             os.environ.get('SY_RENDER_PREVIEW_UID') != uid):
         raise RuntimeError('Unexpected SY preview build')
+    seeded = 0
     manifest_path = parent/'PACKAGE.json'
-    if manifest_path.exists():
-        manifest = json.loads(manifest_path.read_text(encoding='utf8'))
-        with binary.open('rb') as f:
-            digest = hashlib.file_digest(f, 'sha256').hexdigest()
-        if (manifest.get('version') != '0.2.3' or digest != manifest['files'].get('runtime/sy_preview.exe')
-                or manifest.get('core_commit') != request['source_commit']):
-            raise RuntimeError('Unexpected SY preview package. Reinstall the complete ZIP.')
-    print("SY loaded", flush=True)
+    manifest = json.loads(manifest_path.read_text(encoding='utf8'))
+    import shader_seed
+    digest = shader_seed.binary_sha256(binary)
+    if (manifest.get('version') != '0.2.4' or digest != manifest['files'].get('runtime/sy_preview.exe')
+            or manifest.get('core_commit') != request['source_commit']):
+        raise RuntimeError('Unexpected SY preview package. Reinstall the complete ZIP.')
+    if (gpu.platform.backend_type_get() == 'VULKAN'
+            and 'NVIDIA' in gpu.platform.vendor_get().upper()
+            and os.environ.get('BLENDER_USER_DATAFILES')):
+        cache = Path(os.environ['BLENDER_USER_DATAFILES']) / 'sy-vk24'
+        wire.send(channel, {"phase": "Preparing shaders"}, wire.PHASE)
+        seeded = shader_seed.seed_modules(parent, cache, manifest['files'])
+        print("SY_STATIC_SEED", seeded, flush=True)
+    print("SY loaded", gpu.platform.backend_type_get(), flush=True)
+    if (request['viewport'].get('backend') == 'VULKAN' and
+            gpu.platform.backend_type_get() != 'VULKAN'):
+        raise RuntimeError("Vulkan unavailable")
     hide()
     window = bpy.context.window_manager.windows[0]
     with bpy.context.temp_override(window=window):
-        draw_loop()
+        draw_loop(seeded)
 
 
 def camera_frame(scene, layer, cmd, view, proj, samples):
@@ -180,7 +199,7 @@ def camera_frame(scene, layer, cmd, view, proj, samples):
         r.image_settings.color_depth = depth
 
 
-def draw_loop():
+def draw_loop(seeded):
     global interrupted
     startup = None
     wire.send(channel, {"phase": "Preparing view"}, wire.PHASE)
@@ -204,6 +223,10 @@ def draw_loop():
     # Keep the pending graph update until a real pass consumes it.
     update = True
     latency = .025
+    can_pack = (gpu.platform.backend_type_get() == 'VULKAN' and
+                request['viewport'].get('half') and hasattr(gpu.types.GPUOffScreen, '_sy_read_half'))
+    test_half = can_pack and os.getenv('SY_ADDON_AUDIT_HALF') == '1'
+    checked_half = 0
     kernel, parent = watch_parent()
     try:
         while kernel.WaitForSingleObject(parent, 0) == 258:
@@ -240,6 +263,14 @@ def draw_loop():
                         apply_delta((kind, name, change))
                         update = True
             for key, value in cmd['settings'].items():
+                # The bundled RNA panel predates the extra ID properties.
+                # The SY core reads their numeric values directly on sync.
+                if key in ('finish_reflection', 'finish_shadow', 'finish_fog', 'finish_dispersion'):
+                    if scene.sy_render.get(key, 0.0) != value:
+                        scene.sy_render[key] = float(value)
+                        scene.update_tag()
+                        update = True
+                    continue
                 if key != 'viewport_samples' and getattr(scene.sy_render, key) != value:
                     setattr(scene.sy_render, key, value)
                     update = True
@@ -330,13 +361,41 @@ def draw_loop():
                         interrupted += 1
                         break
                     with off.bind():
-                        data = gpu.state.active_framebuffer_get().read_color(0, 0, w,h,4,0,'FLOAT')
-                        data.dimensions = images.count
+                        if can_pack:
+                            dest = images.begin_write(serial, half=True)
+                            try:
+                                can_pack = off._sy_read_half(dest)
+                                if can_pack and test_half:
+                                    ref = np.empty(images.count, dtype=np.float32)
+                                    gpu.state.active_framebuffer_get().read_color(
+                                        0, 0, w, h, 4, 0, 'FLOAT', data=gpu.types.Buffer('FLOAT', images.count, ref))
+                                    if not np.array_equal(ref, dest.astype(np.float32), equal_nan=True):
+                                        raise RuntimeError('RGBA16F mismatch')
+                                    checked_half += 1
+                                    if checked_half == 1 or checked_half % 50 == 0 or idx == len(stages)-1:
+                                        print('SY_HALF_MATCH', checked_half, flush=True)
+                            finally:
+                                del dest
+                        if not can_pack:
+                            # A GPU Buffer wraps an existing contiguous float array
+                            # in Blender 4.5. Write directly into this serial's
+                            # invalidated slot, then publish after the full read.
+                            dest = images.begin_write(serial)
+                            try:
+                                buf = gpu.types.Buffer('FLOAT', images.count, dest)
+                                try:
+                                    gpu.state.active_framebuffer_get().read_color(
+                                        0, 0, w, h, 4, 0, 'FLOAT', data=buf)
+                                finally:
+                                    del buf
+                            finally:
+                                del dest
                         read = now()
-                        images.put(serial, np.frombuffer(data, np.float32))
+                        images.publish(serial)
                 ready = now()
                 if serial == 1:
-                    startup = dict(worker_to_script=round(script_time-float(os.environ['SY_RENDER_PREVIEW_CLOCK']),4),
+                    startup = dict(backend=gpu.platform.backend_type_get(), seeded_modules=seeded, packed=bool(can_pack),
+                                   worker_to_script=round(script_time-float(os.environ['SY_RENDER_PREVIEW_CLOCK']),4),
                                    scene_open=round(loaded_time-open_time,4),
                                    prepare=round(start-loaded_time,4),
                                    draw=round(drawn-start,4), readback=round(read-drawn,4),
@@ -357,6 +416,8 @@ def draw_loop():
                           startup=startup, interrupted=interrupted), wire.REPLY)
                 startup = None
     finally:
+        if test_half:
+            print('SY_HALF_MATCH',checked_half,flush=True)
         kernel.CloseHandle(parent)
         if off:
             off.free()
@@ -385,7 +446,7 @@ try:
     bpy.ops.wm.open_mainfile(filepath=str(next(folder.glob('*.blend'))),
                              load_ui=False, use_scripts=False)
     loaded_time = now()
-    bpy.app.timers.register(main, first_interval=.02)
+    bpy.app.timers.register(main, first_interval=.01)
 except Exception:
     wire.send(channel, {'error': traceback.format_exc()[-1400:]}, wire.REPLY)
     progress.close()

@@ -1,3 +1,14 @@
+# 0.2.4 preview
+
+2026-12-23. Official Blender 4.5 add-on for Windows x64.
+
+- Use isolated Vulkan previews automatically on NVIDIA RTX. Accelerate world queries with hardware AABB candidates and retain SY intersection rules. Keep the complete software hierarchy and OpenGL fallback.
+- Reuse repeated mesh data and store full-precision UVs only for triangles using textures. Compact world-hit work and transfer the original RGBA16F values directly when supported.
+- Reduce volume storage with constant-world reuse, guarded phase handling and bounded local emission storage with a full-grid retry. Update supported numeric world and VDB material edits without restarting the preview.
+- Ship optional validated SPIR-V modules and defer unused pipeline specializations. Keep separate caches and full binary verification.
+- Add an opt-in lighting response for rough reflections, penumbra, volume rims and dispersion. The four controls default to zero. Preserve the previous final worker when all four are off.
+- Include a new Nocturne scene, translated options, diagnostics, validation scripts and release measurements.
+
 # 0.2.3 preview
 
 2026-12-23. Built on 0.2.2. Windows x64, Blender 4.5, OpenGL.

@@ -9,13 +9,14 @@ SOURCE_COMMIT = '1d5ee7b6b8e931b98620aa7f852ae451ba32818b'
 ACTIVE_JOBS=set()
 
 def validate_installation():
-    required = ('runtime/blender.exe', 'runtime/python311.dll', 'worker.py', 'viewer.py', 'sy_wire.py',
+    required = ('runtime/blender.exe', 'runtime/python311.dll', 'runtime/sy_preview.exe', 'worker.py', 'viewer.py', 'sy_wire.py',
+                'PACKAGE.json', 'shader_seed.py', 'upload.py',
                 'runtime/4.5/scripts/startup/bl_ui/properties_render_sy.py')
     missing = [name for name in required if not (ROOT/name).is_file()]
     if missing:
         raise RuntimeError(
             'SY Render runtime is missing/incomplete. Install the full '
-            'SY_Render_0.2.3_Blender_4.5_Windows_x64.zip, not the corresponding '
+            'SY_Render_0.2.4_Blender_4.5_Windows_x64.zip, not the corresponding '
             'source archive. / 缺少 SY 渲染核心，請安裝完整外掛 ZIP，勿安裝原始碼包。 '
             'Missing: ' + ', '.join(missing)
         )
@@ -33,6 +34,11 @@ class Job:
                        source_commit=SOURCE_COMMIT, original_file=bpy.data.filepath, viewport=viewport,
                        views=[v.name for v in scene.view_layers if v.use])
         # Library export does not change the open filename, image paths or save the user's file.
+        # Unchanged projects keep the original, separately fingerprinted
+        # final renderer. Only the new native controls need the new core.
+        controls = ('finish_reflection', 'finish_shadow', 'finish_fog', 'finish_dispersion')
+        if not viewport and any(getattr(scene.sy_render, k, 0) > 0 for k in controls):
+            request['lighting_core'] = True
         self.request = request
         if viewport and 'uid' in viewport:
             request['wire_version'] = 22
@@ -48,9 +54,9 @@ class Job:
         validate_installation()
         live = bool(self.request['viewport'] and 'uid' in self.request['viewport'])
         exe = ROOT/'runtime/blender.exe'
-        if live:
-            # This separate executable shares only the packaged libraries.
-            # The original binary and worker are always used for F12.
+        if live or self.request.get('lighting_core'):
+            # The lighting worker runs in --background and always renders
+            # the actual final scene with its own F12 sample target.
             exe = ROOT/'runtime/sy_preview.exe'
             if not exe.is_file():
                 raise RuntimeError('Missing SY preview core. Reinstall the complete add-on ZIP.')
@@ -68,15 +74,37 @@ class Job:
             env['SY_RENDER_PREVIEW_UID'] = self.request['viewport']['uid']
             env['SY_RENDER_PREVIEW_TIMING'] = '1'
             # Instrumented GPU synchronization changes timing. QA only.
+            if env.get('SY_ADDON_FOG_REFERENCE') == '1':
+                env['SY_RENDER_FOG_REFERENCE']='1'
+            if env.get('SY_ADDON_PHASE_REFERENCE') == '1':
+                env['SY_RENDER_PHASE_REFERENCE']='1'
+            if env.get('SY_ADDON_FULL_GRID') == '1':
+                env['SY_RENDER_FULL_GRID']='1'
+            if env.get('SY_ADDON_SEPARATE_GRIDS') == '1':
+                env['SY_RENDER_SEPARATE_GRIDS']='1'
+            if env.get('SY_ADDON_NO_DEPTH') == '1':
+                env['SY_RENDER_DISABLE_DEPTH_LIMIT']='1'
             if env.get('SY_ADDON_PROFILE_GPU') == '1':
                 env['SY_RENDER_GPU_TIMING'] = '1'
+            if env.get('SY_ADDON_STATS') == '1':
+                env['SY_RENDER_WORLD_TRACE_STATS'] = '1'
+                env['SY_RENDER_VOLUME_MEMORY_STATS'] = '1'
             if env.get('SY_ADDON_PROFILE_BVH') == '1':
                 env['SY_RENDER_WORLD_TRACE_STATS'] = '1'
                 env['SY_RENDER_AUDIT_WORLD_BVH'] = '1'
-        flags = ['--no-window-focus','-p','-24000','-24000','640','480'] if live else ['--background']
+        gpu_backend = 'opengl'
+        if live and self.request['viewport'].get('backend') == 'VULKAN':
+            gpu_backend = 'vulkan'
+            if env.get('SY_ADDON_SOFTWARE_TREE') != '1':
+                env['SY_RENDER_HW_QUERY'] = '1'
+        if not live and self.request.get('lighting_core') and env.get('SY_ADDON_PROFILE_FINAL') == '1':
+            env['SY_RENDER_PREVIEW_TIMING']='1'
+        if gpu_backend == 'opengl' and (live or self.request.get('lighting_core')) and env.get('SY_ADDON_FUSED') != '1':
+            env['SY_RENDER_GL_QUEUE']='1'
+        flags = ['-noaudio','--no-window-focus','-p','-24000','-24000','640','480'] if live else ['--background']
         script = 'viewer.py' if live else 'worker.py'
         command = [str(exe), *flags, '--factory-startup', '--disable-autoexec',
-                   '--gpu-backend', 'opengl', '--python-exit-code', '1',
+                   '--gpu-backend', gpu_backend, '--python-exit-code', '1',
                    '--python', str(ROOT/script), '--', str(self.folder)]
         info = subprocess.STARTUPINFO()
         info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
@@ -112,7 +140,15 @@ class Job:
                 text=log.read().decode('utf-8', errors='replace')
             raise RuntimeError('SY core failed. Log: '+str(self.folder/'worker.log')+'\n'+text)
         data=json.loads(status.read_text(encoding='utf-8'))
-        if not data.get('completed') or data.get('build_hash')!=SOURCE_COMMIT[:12]: raise RuntimeError('Unexpected SY core version/result.')
+        valid = data.get('completed') and data.get('source_commit') == SOURCE_COMMIT
+        if self.request.get('lighting_core'):
+            manifest = json.loads((ROOT/'PACKAGE.json').read_bytes())
+            valid = (valid and manifest['core_commit'] == SOURCE_COMMIT
+                     and data.get('core_sha256') == manifest['files']['runtime/sy_preview.exe'])
+        else:
+            valid = valid and data.get('build_hash') == SOURCE_COMMIT[:12]
+        if not valid:
+            raise RuntimeError('Unexpected SY core version/result.')
         return data
 
     def cleanup(self):

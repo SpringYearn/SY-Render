@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import time,weakref
-from .preview import Preview, LIVE, now
+from .preview import Preview, WorkerError, choose_backend, LIVE, now
 import bpy
 from .backend import Job,ACTIVE_JOBS
 
@@ -34,6 +34,10 @@ class SYRenderEngine(bpy.types.RenderEngine):
         self._live = self._texture = self._region = None
         self._error = ''
         self._retry = 0
+        self._device = None
+        self._upload = None
+        self._compat = False
+        self._fallback = False
         self._drawn = None
         ENGINES.add(self)
 
@@ -107,7 +111,7 @@ class SYRenderEngine(bpy.types.RenderEngine):
     def release(self):
         if self._live:
             self._live.close()
-        self._live = self._drawn = self._texture = None
+        self._live = self._drawn = self._texture = self._upload = None
 
     def view_draw(self, context, depsgraph):
         import gpu
@@ -118,6 +122,12 @@ class SYRenderEngine(bpy.types.RenderEngine):
         self._region = region.as_pointer()
         self._screen = context.screen.as_pointer()
         scene = depsgraph.scene_eval.original
+        device = (scene.as_pointer(), scene.sy_render.preview_device)
+        if device != self._device:
+            self.release()
+            self._device = device
+            self._fallback = False
+            self._retry = 0
         if self._live and (self._live not in LIVE or self._live.scene_id != scene.as_pointer()):
             self.release()
         elif self._live and self._live.reload_due():
@@ -130,7 +140,8 @@ class SYRenderEngine(bpy.types.RenderEngine):
         meta = None
         try:
             if not self._live and now() >= self._retry:
-                self._live = Preview(depsgraph.scene_eval.original)
+                backend = 'OPENGL' if self._fallback else choose_backend(device[1])
+                self._live = Preview(scene, backend)
                 self._live.region = self._region
                 self._error = ''
             if self._live:
@@ -138,15 +149,36 @@ class SYRenderEngine(bpy.types.RenderEngine):
                 result = self._live.receive(context.screen.is_animation_playing)
                 if result:
                     meta, pixels = result
-                    self._texture = gpu.types.GPUTexture(
-                        (region.width, region.height), format='RGBA16F',
-                        data=gpu.types.Buffer('FLOAT', pixels.size, pixels))
+                    if pixels.dtype.itemsize == 2 and not self._compat:
+                        try:
+                            from . import upload
+                            self._upload = upload.update(self._upload, region.width, region.height, pixels)
+                            self._texture = self._upload.texture_color
+                        except Exception as error:
+                            self._compat = True
+                            print('SY OpenGL upload fallback:', error, flush=True)
+                    if pixels.dtype.itemsize != 2 or self._compat:
+                        if pixels.dtype.itemsize == 2:
+                            pixels = pixels.astype('float32')
+                        self._texture = gpu.types.GPUTexture(
+                            (region.width, region.height), format='RGBA16F',
+                            data=gpu.types.Buffer('FLOAT', pixels.size, pixels))
         except Exception as exc:
             reason = 'Not enough space for preview' if getattr(exc, 'errno', None) == 28 else str(exc)
             save_error(self._live, exc)
+            retry = (isinstance(exc, WorkerError) and self._live is not None and
+                     self._live.backend == 'VULKAN' and not self._fallback)
             self.release()
-            self._error = reason
-            self._retry = now() + 5
+            if retry:
+                # Only the live worker changes. Keep the scene preference and
+                # never loop between devices after a driver or startup failure.
+                self._fallback = True
+                self._error = ''
+                self._retry = now()
+                self.tag_redraw()
+            else:
+                self._error = reason
+                self._retry = now() + 5
             print('SY viewport:', exc, flush=True)
         if (self._texture and self._drawn and self._live and not meta and
                 (self._drawn['frame'], self._drawn['sub']) != (scene.frame_current, scene.frame_subframe)
@@ -178,7 +210,8 @@ def save_error(state, exc):
     from pathlib import Path
     try:
         root = Path(bpy.utils.user_resource('DATAFILES', create=True))
-        payload = dict(addon='0.2.2', blender=bpy.app.version_string,
+        payload = dict(addon='0.2.4', blender=bpy.app.version_string,
+                       backend=getattr(state, 'backend', ''),
                        type=type(exc).__name__, errno=getattr(exc, 'errno', None),
                        phase=state.phase if state else 'Starting SY preview',
                        seconds=round(now() - state.started, 2) if state else 0,
@@ -217,6 +250,11 @@ def show_status(engine, region):
             submitted = state.submitting()
             if submitted > shown['samples']:
                 text += '   ' + tr('Submitted') + ' %d' % submitted
+    if engine._fallback:
+        text += '   ' + tr('OpenGL fallback')
+    elif state:
+        text += '   ' + ('Vulkan RT' if state.hardware_query else
+                         'Vulkan' if state.backend == 'VULKAN' else 'OpenGL')
     if state and state.has_geometry is False and not state.reload_at:
         text += '    ' + tr('No visible geometry in this view layer')
     if state and state.warning:

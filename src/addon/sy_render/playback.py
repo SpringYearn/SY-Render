@@ -91,6 +91,7 @@ class SY_OT_resync(bpy.types.Operator):
         for e in list(engine.ENGINES):
             if e._live:
                 e._live.reset(force=True)
+            e._fallback = False
             e._retry = 0
         for area in context.screen.areas:
             if area.type == 'VIEW_3D':

@@ -11,22 +11,53 @@ import gpu
 
 root = Path(os.environ['SY_TEST_ROOT'])
 sys.path.insert(0,str(Path(__file__).parent))
-from scenes import setup
+from scenes import node_of, setup
 mode = os.environ.get('SY_MODE', 'new')
 kind = os.environ.get('SY_SCENE', 'glass')
 label = os.environ.get('SY_LABEL', 'run')
 dst = root/'qa21'/label
 if mode=='package':
     sys.path.insert(0,str(root/'qa21'/'zip-profile'/'scripts'/'addons'))
-elif mode in ('base','v020','v022','eevee'):
+elif mode in ('base','v020','v022','v023','eevee'):
     sys.path.insert(0,str(Path(os.environ['SY_BASELINE']).parent))
 elif mode != 'installed':
     sys.path.insert(0,str(root/'build'))
 import sy_render
 from sy_render import engine
+
+texture_checks = []
+if os.environ.get('SY_VERIFY_UPLOAD') == '1':
+    from sy_render import upload
+    original_upload = upload.update
+    def checked_upload(buffer, width, height, pixels):
+        result = original_upload(buffer, width, height, pixels)
+        # Force a readback only in pixel verification runs, never in timing runs.
+        raw_buffer = result.texture_color.read()
+        raw_buffer.dimensions = 4 * width * height
+        received = np.frombuffer(raw_buffer, np.float32).copy()
+        expected = pixels.astype(np.float32, copy=False).ravel()
+        compat = gpu.types.GPUTexture((width, height), format='RGBA16F',
+            data=gpu.types.Buffer('FLOAT', expected.size, expected))
+        compat_buffer = compat.read()
+        compat_buffer.dimensions = 4 * width * height
+        compatibility = np.frombuffer(compat_buffer, np.float32).copy()
+        match = np.array_equal(received, compatibility, equal_nan=True)
+        texture_checks.append(match)
+        if len(texture_checks) == 1:
+            diff = np.abs(received-expected)
+            k = int(np.argmax(diff))
+            print('SY_TEXTURE_DETAILS',received.shape,received[:8],expected[:8],
+                  'worst',k,received[k],expected[k],compatibility[k], 'max',float(diff.max()),
+                  'neq',np.count_nonzero(diff),'vs legacy',np.count_nonzero(received-compatibility),
+                  'legacy delta',np.max(np.abs(compatibility-expected)),flush=True)
+        if not match and len(texture_checks)<5:
+            print('SY_TEXTURE_MISMATCH', received.shape, expected.shape, flush=True)
+        return result
+    upload.update = checked_upload
+
 if mode != 'installed':
     if mode == 'package':
-        assert sy_render.bl_info['version']==(0,2,3)
+        assert sy_render.bl_info['version']==(0,2,4)
         print('Testing',sy_render.__file__,flush=True)
     if mode not in ('eevee','base'):
         original_draw = engine.SYRenderEngine.view_draw
@@ -39,15 +70,19 @@ if mode != 'installed':
         engine.SYRenderEngine.view_draw = read_frame
     sy_render.register()
 else:
-    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,3)
+    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,4)
 c = bpy.context
 s = setup(kind, root/'qa21')
 s.render.engine = 'SY_RENDER'
 bpy.ops.render.sy_render_preset(preset='CINEMATIC')
 s.sy_render.viewport_samples = int(os.getenv('SY_SAMPLES','32'))
+if os.getenv('SY_PREVIEW_DEVICE'):
+    s.sy_render.preview_device = os.environ['SY_PREVIEW_DEVICE']
+if os.getenv('SY_LIGHT_FINISH') == '1':
+    bpy.ops.render.sy_render_finish(original=False)
 variant = os.getenv('SY_TEST_VARIANT','')
 if variant:
-    assert mode in ('package','v022') and kind=='glass'
+    assert mode in ('package','v022','v023') and kind=='glass'
     if variant=='nogi':
         s.sy_render.use_fast_gi = False
     elif variant=='norays':
@@ -67,10 +102,31 @@ if mode == 'eevee':
     s.eevee.taa_samples = s.sy_render.viewport_samples
 elif mode != 'base':
     s.sy_render.motion_drop = int(os.getenv('SY_DROP','25'))
+if os.getenv('SY_SHADOW_STEPS'):
+    s.sy_render.volume_shadow_steps=int(os.environ['SY_SHADOW_STEPS'])
+if os.getenv('SY_FOG_STEPS'):
+    s.sy_render.volume_steps=int(os.environ['SY_FOG_STEPS'])
 if os.getenv('SY_TILE'):
     s.sy_render.volume_tile_size_viewport=os.environ['SY_TILE']
     if mode=='eevee':
         s.eevee.volumetric_tile_size=os.environ['SY_TILE']
+if mode == 'eevee' and os.getenv('SY_EEVEE_MATCH') == '1':
+    ee, sy = s.eevee, s.sy_render
+    settings = dict(volumetric_samples=sy.volume_steps, use_volumetric_shadows=sy.volume_shadows,
+                    volumetric_shadow_samples=sy.volume_shadow_steps,
+                    volumetric_sample_distribution=sy.volume_distribution,
+                    shadow_pool_size=sy.shadow_pool_size, shadow_ray_count=sy.shadow_rays,
+                    shadow_step_count=sy.shadow_steps, use_shadow_jitter_viewport=sy.shadow_jitter,
+                    use_raytracing=sy.use_raytracing)
+    for key, val in settings.items():
+        setattr(ee, key, val)
+        assert getattr(ee, key) == val, (key, val, getattr(ee, key))
+    rt = ee.ray_tracing_options
+    rt.resolution_scale = sy.ray_resolution
+    rt.screen_trace_quality = sy.trace_precision
+    print('SY_EEVEE_MATCH', json.dumps(dict(settings, tile=ee.volumetric_tile_size,
+          samples=ee.taa_samples, ray_scale=rt.resolution_scale,
+          precision=rt.screen_trace_quality)), flush=True)
 a = next(a for a in c.screen.areas if a.type=='VIEW_3D')
 v = a.spaces.active
 r = next(r for r in a.regions if r.type=='WINDOW')
@@ -79,8 +135,11 @@ v.overlay.show_overlays = False
 v.shading.use_scene_lights_render = v.shading.use_scene_world_render = True
 rv.view_location = Vector((0,0,1.35))
 rv.view_distance = 5.6
+if os.getenv('SY_ORTHO')=='1':
+    rv.view_perspective='ORTHO'
 rot = s.camera.matrix_world.to_quaternion()
 rv.view_rotation = rot
+motion_start = None
 state = 'warm'
 eid = None
 last = None
@@ -100,6 +159,22 @@ missing = 0
 pixel_log = {}
 isnew = mode not in ('eevee','base')
 do_edits = bool(int(os.getenv('SY_EDITS', '0')))
+phase_edits = os.getenv('SY_PHASE_EDITS') == '1'
+finish_edits = os.getenv('SY_FINISH_EDITS') == '1'
+if finish_edits:
+    assert mode == 'package' and not phase_edits and not do_edits
+    assert os.getenv('SY_LIGHT_FINISH') != '1'
+    phase_stages = ('cinematic', 'original')
+    frozen_samples = s.sy_render.viewport_samples, s.sy_render.render_samples
+elif phase_edits:
+    assert kind == 'fog' and not do_edits
+    world_graph = s.world.node_tree
+    world_g = next(n for n in world_graph.nodes if n.type == 'VOLUME_SCATTER').inputs['Anisotropy']
+    smoke_graph = bpy.data.materials['Smoke'].node_tree
+    smoke_g = next(n for n in smoke_graph.nodes if n.type == 'PRINCIPLED_VOLUME').inputs['Anisotropy']
+    phase_stages = ('worldg', 'smokeg', 'linkedg', 'restoredg')
+else:
+    phase_stages = ()
 duration = float(os.getenv('SY_DURATION','3.5'))
 def monitor():
     # GPU total includes all desktop applications, not per-process VRAM.
@@ -153,7 +228,8 @@ def post():
         return
     last=e._drawn
     initial=True
-    if last['final'] and state in ('warm','settle') and last['sent']>=since and not last.get('cached'):
+    if (last['final'] and state in ('warm','settle') + phase_stages
+            and last['sent']>=since and not last.get('cached')):
         raw=e._live.images.read(last['serial'])
         if raw is not None:np.save(str(dst)+'_'+state+'_raw.npy',raw)
     data={**last,'present':t,'phase':state,'pid':e._live.job.process.pid,'revision':e._live.revision}
@@ -166,7 +242,7 @@ def post():
     if state in ('review','reverse','smooth'):
         frames.append([state,last['frame'],s.frame_current,t])
     if (last['final'] and last is e._live.last and last['sent'] >= since
-            and state in ('warm','settle','material','light','object','seek','camera','resync')
+            and state in ('warm','settle','material','light','object','seek','camera','resync') + phase_stages
             and state not in pixel_log):
         grab(state)
     if state=='settle' and last['final'] and last['id']==e._live.id and last['sent']>=since:
@@ -174,9 +250,11 @@ def post():
 
 handler=bpy.types.SpaceView3D.draw_handler_add(post,(), 'WINDOW','POST_PIXEL')
 def goto(st):
-    global state,since
+    global state,since,motion_start
     state=st
     since=now()
+    if st == 'move':
+        motion_start=since
     print('STATE',state,round(since-start,3),len(poses),len(shown),flush=True)
 
 def done():
@@ -193,13 +271,17 @@ def finish():
     print('active',[(getattr(i,'region',0),i.job.process.pid) for i in getattr(engine,'LIVE',())],
           v.shading.type,flush=True)
     if alive:errors.append('active after solid')
+    if os.environ.get('SY_VERIFY_UPLOAD') == '1':
+        print('SY_TEXTURE_CHECKS',len(texture_checks),sum(texture_checks),flush=True)
+        if not texture_checks or not all(texture_checks):
+            errors.append('RGBA16F texture verification failed')
     times=[(t-st)*1000 for _,st,t,_ in shown if st is not None]
     info=dict(mode=mode,kind=kind,size=[r.width,r.height],seconds=duration,
         count=len(shown),input=len(poses),fps=len(shown)/duration,
         latency=np.percentile(times,[50,95]).tolist() if times else None,
         peak=max([m[1] for m in memory],default=0),alive=alive,errors=errors,pixels=pixel_log)
     print('RESULT',json.dumps(info),flush=True)
-    Path(str(dst)+'.json').write_text(json.dumps(dict(**info,poses=poses,shown=shown,details=details,frames=frames,memory=memory,start=start)))
+    Path(str(dst)+'.json').write_text(json.dumps(dict(**info,poses=poses,shown=shown,details=details,frames=frames,memory=memory,start=start,motion_start=motion_start)))
     if mode!='installed':sy_render.unregister()
     bpy.ops.wm.quit_blender()
 
@@ -233,17 +315,73 @@ def tick():
         elif state=='settle':
             if mode=='eevee':a.tag_redraw()
             if ('final' in pixel_log and (mode!='base' or dt>12)) or (mode=='base' and dt>25):
+                if finish_edits:
+                    assert bpy.ops.render.sy_render_finish(original=False) == {'FINISHED'}
+                    goto('cinematic')
+                    a.tag_redraw()
+                    return .008
+                if phase_edits:
+                    world_g.default_value = 0.43
+                    goto('worldg')
+                    a.tag_redraw()
+                    return .008
                 if not do_edits:
                     done()
                     return
                 obj=s.objects['Hero']
                 obj.location.x+=.65
                 goto('object')
+        elif state in phase_stages and state in pixel_log:
+            if state == 'cinematic':
+                assert bpy.ops.render.sy_render_finish(original=True) == {'FINISHED'}
+                goto('original')
+            elif state == 'original':
+                arrays = [np.load(str(dst)+'_'+stage+'_raw.npy').astype(np.float32)
+                          for stage in ('settle',) + phase_stages]
+                assert frozen_samples == (s.sy_render.viewport_samples, s.sy_render.render_samples)
+                on, off = (np.abs(arrays[n] - arrays[0]) for n in (1, 2))
+                changes = dict(on_mean=float(on.mean()), on_peak=float(on.max()),
+                               off_mean=float(off.mean()), off_peak=float(off.max()),
+                               off_p999=float(np.quantile(off, .999)))
+                print('SY_VIEW_FINISH', json.dumps(changes), flush=True)
+                assert changes['on_peak'] > .0001 and changes['off_mean'] < 2e-5, changes
+                assert changes['off_p999'] < .002, changes
+                done()
+                return
+            elif state == 'worldg':
+                world_g.default_value = 0.0
+                smoke_g.default_value = -0.51
+                goto('smokeg')
+            elif state == 'smokeg':
+                smoke_g.default_value = 0.0
+                n = smoke_graph.nodes.new('ShaderNodeValue')
+                n.name = 'SY test anisotropy'
+                n.outputs[0].default_value = 0.67
+                smoke_graph.links.new(n.outputs[0], smoke_g)
+                goto('linkedg')
+            elif state == 'linkedg':
+                smoke_graph.nodes.remove(smoke_graph.nodes['SY test anisotropy'])
+                goto('restoredg')
+            else:
+                arrays = [np.load(str(dst)+'_'+stage+'_raw.npy').astype(np.float32)
+                          for stage in ('settle',) + phase_stages]
+                diffs = [float(np.max(np.abs(x - arrays[0]))) for x in arrays[1:]]
+                pids = {d['phase']: d['pid'] for d in details if d.get('final')}
+                residual = np.abs(arrays[-1] - arrays[0])
+                restored = [float(residual.mean()), float(np.quantile(residual, .999)), diffs[-1]]
+                print('SY_PHASE_CHANGES', diffs, restored, pids, flush=True)
+                assert min(diffs[:3]) > .0001 and restored[0] < 1e-5 and restored[1] < .001
+                assert restored[2] < .025, restored
+                assert pids['settle'] == pids['worldg'] == pids['smokeg'], pids
+                assert pids['smokeg'] != pids['linkedg'] != pids['restoredg'], pids
+                done()
+                return
+            a.tag_redraw()
         elif state=='object' and state in pixel_log:
             s.objects['Rim'].data.energy=125
             goto('light')
         elif state=='light' and state in pixel_log:
-            p=s.objects['Hero'].active_material.node_tree.nodes.get('Principled BSDF')
+            p=node_of(s.objects['Hero'].active_material.node_tree.nodes, 'BSDF_PRINCIPLED')
             p.inputs['Base Color'].default_value=(.03,.5,.05,1)
             p.inputs['Roughness'].default_value=.46
             goto('material')

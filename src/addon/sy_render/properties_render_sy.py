@@ -27,6 +27,31 @@ def bloom_mode_set(self, value):
 
 
 class SY_RenderSettings(PropertyGroup):
+    finish_reflection: FloatProperty(
+        name="Layered GGX Response", default=0.0, min=0.0, max=1.0, precision=3, update=refresh,
+        description="Blend the original world-hit Fresnel with the integrated GGX response for rough reflections and glass receivers. Zero preserves the previous look",
+        translation_context=SY_I18N_CONTEXT)
+    finish_shadow: FloatProperty(
+        name="Penumbra Bounce", default=0.0, min=0.0, max=1.0, precision=3, update=refresh,
+        description="Add a bounded amount of colored bounce to partially shaded diffuse and skin surfaces. Fully blocked and fully lit endpoints stay fixed",
+        translation_context=SY_I18N_CONTEXT)
+    finish_fog: FloatProperty(
+        name="Volumetric Rim", default=0.0, min=0.0, max=1.0, precision=3, update=refresh,
+        description="Concentrate direct fog scattering toward backlights while preserving the total phase energy and average direction. Zero keeps the original phase",
+        translation_context=SY_I18N_CONTEXT)
+    finish_dispersion: FloatProperty(
+        name="Glass Dispersion", default=0.0, min=0.0, max=1.0, precision=3, update=refresh,
+        description="Separate red and blue refraction on visible receivers through smooth glass with thickness. Zero keeps the original sample",
+        translation_context=SY_I18N_CONTEXT)
+    preview_device: EnumProperty(
+        name="Preview Backend", default='AUTO', update=refresh,
+        translation_context=SY_I18N_CONTEXT,
+        description="Select the isolated SY viewport backend. Final renders always use the full OpenGL path",
+        items=[
+            ('AUTO', "Automatic", "Prefer Vulkan on NVIDIA RTX and retry with OpenGL if the preview worker fails"),
+            ('VULKAN', "Vulkan", "Use Vulkan ray queries when supported and the complete software tree otherwise"),
+            ('OPENGL', "OpenGL", "Use the OpenGL compatibility path in the preview worker"),
+        ])
     motion_drop: IntProperty(name="Max Sample Reduction", min=0, max=90, default=25, subtype='PERCENTAGE',
         update=refresh, translation_context=SY_I18N_CONTEXT,
         description="Limit the moving sample target reduction. First samples appear immediately even at zero")
@@ -125,6 +150,24 @@ class SY_RenderSettings(PropertyGroup):
 
 
 
+class SY_RENDER_OT_finish(Operator):
+    bl_idname = "render.sy_render_finish"
+    bl_label = "Cinematic Response"
+    bl_description = "Adjust only the four cinematic response sliders. Samples and volume resolution stay unchanged"
+    bl_translation_context = SY_I18N_CONTEXT
+    bl_options = {'UNDO'}
+
+    original: BoolProperty(name="Use the original lighting response", default=False,
+                           description="Restore the four lighting controls to zero",
+                           translation_context=SY_I18N_CONTEXT)
+
+    def execute(self, context):
+        p = context.scene.sy_render
+        p.finish_reflection, p.finish_shadow, p.finish_fog, p.finish_dispersion = (
+            (0, 0, 0, 0) if self.original else (.8, .45, .55, .27))
+        return {'FINISHED'}
+
+
 class SY_RENDER_OT_preset(Operator):
     bl_idname = "render.sy_render_preset"
     bl_label = "SY Render Quality"
@@ -192,6 +235,7 @@ class RENDER_PT_sy_render(Panel):
         row = layout.row()
         row.enabled = not p.follow_final
         row.prop(p, 'viewport_samples')
+        layout.prop(p, 'preview_device')
         layout.prop(p, 'follow_final')
         layout.prop(p, 'motion_drop', slider=True)
         row = layout.row(align=True)
@@ -209,6 +253,23 @@ class RENDER_PT_sy_lighting(SYRenderPanel, Panel):
         for name in ('cinematic_lighting', 'shadow_color', 'use_fast_gi',
                      'thin_transmission', 'sss_auto_thickness', 'mesh_emitters'):
             layout.prop(p, name)
+        box = layout.box()
+        box.label(text="Cinematic Response", text_ctxt=SY_I18N_CONTEXT)
+        row = box.row(align=True)
+        row.operator('render.sy_render_finish', text="Apply Cinematic Response",
+                     text_ctxt=SY_I18N_CONTEXT).original = False
+        row.operator('render.sy_render_finish', text="Original Response",
+                     text_ctxt=SY_I18N_CONTEXT).original = True
+        row = box.row()
+        row.enabled = p.use_raytracing and p.world_surface_transport
+        row.prop(p, 'finish_reflection', slider=True)
+        row = box.row()
+        row.enabled = p.shadow_color
+        row.prop(p, 'finish_shadow', slider=True)
+        row = box.row()
+        row.enabled = p.use_raytracing
+        row.prop(p, 'finish_dispersion', slider=True)
+        box.prop(p, 'finish_fog', slider=True)
         emit = layout.column()
         emit.enabled = p.mesh_emitters
         for name in ('mesh_light_detail', 'mesh_light_budget'):
@@ -306,7 +367,7 @@ def unregister_props():
 
 
 classes = (
-    SY_RenderSettings, SY_RENDER_OT_preset, RENDER_PT_sy_render,
+    SY_RenderSettings, SY_RENDER_OT_finish, SY_RENDER_OT_preset, RENDER_PT_sy_render,
     RENDER_PT_sy_lighting, RENDER_PT_sy_reflections, RENDER_PT_sy_shadows,
     RENDER_PT_sy_volumes, RENDER_PT_sy_fire, RENDER_PT_sy_bloom,
 )

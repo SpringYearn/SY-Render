@@ -14,7 +14,7 @@ sys.path.insert(0,str(Path(__file__).parent))
 from scenes import setup
 if mode=='package':
     sys.path.insert(0,str(qa/'zip-profile'/'scripts'/'addons'))
-elif mode=='v022':
+elif mode in ('v022','v023'):
     sys.path.insert(0,str(Path(os.environ['SY_BASELINE']).parent))
 else:
     sys.path.insert(0,str(root/'build'))
@@ -27,6 +27,8 @@ scene.render.engine='SY_RENDER'
 bpy.ops.render.sy_render_preset(preset='CINEMATIC')
 p=scene.sy_render
 p.viewport_samples=32
+if os.getenv('SY_TILE'):
+    p.volume_tile_size_viewport = os.environ['SY_TILE']
 a=next(a for a in c.screen.areas if a.type=='VIEW_3D')
 v=a.spaces.active
 r=next(r for r in a.regions if r.type=='WINDOW')
@@ -73,8 +75,15 @@ def tick():
             step=2
         elif step==2:
             assert d['id']==old and not d['final']
-            if t-begin<1.15:return .005
-            info['submitted_before']=live.submitting() if hasattr(live,'submitting') else None
+            # Do not wait a fixed second on faster devices. Interrupt a live native
+            # batch after it started, before it can submit every refinement sample.
+            submitted = live.submitting() if hasattr(live, 'submitting') else None
+            if submitted is not None:
+                if not 2 <= submitted < p.viewport_samples - 1:
+                    return .003
+            elif t-begin < 1.15:
+                return .005
+            info['submitted_before']=submitted
             info['first_pose']=old
             begin=t
             rv.view_rotation=Quaternion((0,0,1),2) @ rot

@@ -67,18 +67,28 @@ class Images:
         self.stride = self.count * 4 + 16
         self.buf = shared(uid, self.stride * 2)
 
-    def put(self, serial, pixels):
+    def begin_write(self, serial, half=False):
+        """Invalidate the destination before the GPU writes the new image."""
         import numpy as np
         pos = (serial & 1) * self.stride
         WORD.pack_into(self.buf, pos, 0)
-        np.frombuffer(self.buf, np.float32, self.count, pos + 16)[:] = pixels
-        WORD.pack_into(self.buf, pos, serial)
+        WORD.pack_into(self.buf, pos + 4, int(half))
+        return np.frombuffer(self.buf, np.float16 if half else np.float32, self.count, pos + 16)
 
-    def read(self, serial):
+    def publish(self, serial):
+        WORD.pack_into(self.buf, (serial & 1) * self.stride, serial)
+
+    def put(self, serial, pixels):
+        self.begin_write(serial)[:] = pixels
+        self.publish(serial)
+
+    def read(self, serial, packed=False):
         import numpy as np
         pos = (serial & 1) * self.stride
         if WORD.unpack_from(self.buf, pos)[0] == serial:
-            copy = np.frombuffer(self.buf, np.float32, self.count, pos + 16).copy()
+            half = WORD.unpack_from(self.buf, pos + 4)[0] == 1
+            array = np.frombuffer(self.buf, np.float16 if half else np.float32, self.count, pos + 16)
+            copy = array.copy() if packed or not half else array.astype(np.float32)
             if WORD.unpack_from(self.buf, pos)[0] == serial:
                 return copy
         return None

@@ -6,8 +6,8 @@ from hashlib import sha256
 import json, sys, shutil
 root=Path(__file__).resolve().parents[1]
 dist=Path(sys.argv[1])
-source=dist/'SOURCE_ONLY_SY_Render_0.2.3.zip'
-addon=dist/'SY_Render_0.2.3_Blender_4.5_Windows_x64.zip'
+source=dist/'SOURCE_ONLY_SY_Render_0.2.4.zip'
+addon=dist/'SY_Render_0.2.4_Blender_4.5_Windows_x64.zip'
 core=dist/'SOURCE_ONLY_SY_Render_0.1.2.zip'
 def digest(path):
     h=sha256()
@@ -27,13 +27,13 @@ with ZipFile(source,'w',compression=ZIP_DEFLATED,compresslevel=7) as z:
 with ZipFile(source) as z, ZipFile(addon) as a:
     assert z.testzip() is None
     for name in a.namelist():
-        if name.startswith('sy_render/runtime/') or name.endswith('PACKAGE.json'):
+        if name == 'sy_render/sy_static.zip' or name.startswith('sy_render/runtime/') or name.endswith('PACKAGE.json'):
             continue
         assert a.read(name)==z.read('SY-Render/src/addon/'+name),name
-for path in [root/'docs/INSTALL_0.2.3_zh-TW.md',root/'docs/QA_0.2.3_zh-TW.md',root/'COPYING']:
+for path in [root/'docs/INSTALL_0.2.4_zh-TW.md',root/'docs/QA_0.2.4_zh-TW.md',root/'COPYING']:
     shutil.copyfile(path,dist/path.name)
 with (dist/'SHA256SUMS.txt').open('w',encoding='utf8',newline='\n') as f:
-    for p in [addon,source,core,dist/'INSTALL_0.2.3_zh-TW.md',dist/'QA_0.2.3_zh-TW.md',dist/'COPYING',*sorted(dist.glob('SY_Demo_*.blend')),*sorted(dist.glob('SY_View_*.png'))]:
+    for p in [addon,source,core,dist/'INSTALL_0.2.4_zh-TW.md',dist/'QA_0.2.4_zh-TW.md',dist/'COPYING',*sorted(dist.glob('SY_Demo_*.blend')),*sorted(dist.glob('SY_View_*.png'))]:
         f.write(digest(p)+'  '+p.name+'\n')
 shutil.copyfile(dist/'SHA256SUMS.txt',root/'SHA256SUMS.txt')
 print('PASS packages, sources, installer contents and SHA256SUMS')

@@ -9,7 +9,25 @@ print('SY_WORKER_PYTHON_STARTED',flush=True)
 folder=Path(sys.argv[sys.argv.index('--')+1]);request=json.loads((folder/'request.json').read_text())
 response=dict(completed=False,source_commit=request['source_commit'],build_hash=bpy.app.build_hash.decode())
 try:
-    assert response['build_hash']==request['source_commit'][:12]
+    if request.get('lighting_core'):
+        root = Path(__file__).resolve().parent
+        binary = Path(bpy.app.binary_path).resolve()
+        manifest = json.loads((root/'PACKAGE.json').read_bytes())
+        sys.path.insert(0, str(root))
+        try:
+            from shader_seed import binary_sha256
+        finally:
+            sys.path.pop(0)
+        digest = binary_sha256(binary)
+        if (binary != (root/'runtime/sy_preview.exe').resolve()
+                or bpy.app.version[:3] != (4,5,5)
+                or manifest.get('version') != '0.2.4'
+                or manifest.get('core_commit') != request['source_commit']
+                or manifest['files'].get('runtime/sy_preview.exe') != digest):
+            raise RuntimeError('Unexpected SY lighting core')
+        response['core_sha256'] = digest
+    elif response['build_hash'] != request['source_commit'][:12]:
+        raise RuntimeError('Unexpected SY final core')
     scene_path=next(folder.glob('*.blend'))
     print('SY_WORKER_LOADING',str(scene_path),flush=True)
     bpy.ops.wm.open_mainfile(filepath=str(scene_path),load_ui=False)

@@ -130,7 +130,7 @@ def check():
             screenshot('pan')
             if os.getenv('SY_WORLD_TEST'):
                 seen.clear()
-                s.world.node_tree.nodes.get('Background').inputs[0].default_value=(.38,.016,.02,1)
+                next(n for n in s.world.node_tree.nodes if n.type == 'BACKGROUND').inputs[0].default_value=(.38,.016,.02,1)
                 step=6
                 since=t
                 a.tag_redraw()

@@ -36,10 +36,36 @@ def inputs(mat):
     if not mat.use_nodes or not mat.node_tree or mat.library:
         return None
     tree = mat.node_tree
-    pins, signature = [], []
+    volume = any(n.type in ('PRINCIPLED_VOLUME', 'VOLUME_SCATTER', 'VOLUME_ABSORPTION')
+                 for n in tree.nodes)
+    if volume and (mat.animation_data or tree.animation_data):
+        return None
+    pins, signature = [], [(tree.as_pointer(), mat.as_pointer())]
     for node in tree.nodes:
-        signature.append((node.name, node.bl_idname, node.mute))
-        if node.type != 'BSDF_PRINCIPLED':
+        signature.append((node.name, node.bl_idname, node.mute, node.as_pointer()))
+        if volume:
+            # A volume edit can also tag its geometry. Only accept graphs whose
+            # non-streamed state is small enough to compare without evaluating it.
+            if node.type not in {'OUTPUT_MATERIAL', 'BSDF_PRINCIPLED', 'PRINCIPLED_VOLUME',
+                                  'VOLUME_SCATTER', 'VOLUME_ABSORPTION', 'VOLUME_INFO',
+                                  'MATH', 'VALUE', 'RGB'}:
+                return None
+            signature.append(tuple(getattr(node, k, None) for k in (
+                'phase', 'is_active_output', 'target', 'distribution', 'subsurface_method',
+                'operation', 'use_clamp')))
+            for sock in (*node.inputs, *node.outputs):
+                if not hasattr(sock, 'default_value'):
+                    continue
+                if (not sock.is_output and not sock.is_linked
+                        and node.type in {'BSDF_PRINCIPLED', 'PRINCIPLED_VOLUME',
+                                          'VOLUME_SCATTER', 'VOLUME_ABSORPTION'}
+                        and sock.type in {'RGBA', 'VALUE', 'VECTOR'}):
+                    continue
+                val = sock.default_value
+                signature.append((sock.identifier, val if isinstance(val, (str, int, float))
+                                  else tuple(val)))
+        if node.type not in ('BSDF_PRINCIPLED', 'PRINCIPLED_VOLUME',
+                             'VOLUME_SCATTER', 'VOLUME_ABSORPTION'):
             continue
         for i, sock in enumerate(node.inputs):
             if not sock.is_linked and sock.type in ('RGBA', 'VALUE', 'VECTOR'):
@@ -47,27 +73,64 @@ def inputs(mat):
                 pins.append((node.name, i, val if isinstance(val, float) else list(val)))
     if not pins:
         return None
-    signature.extend((l.from_socket.as_pointer(), l.to_socket.as_pointer()) for l in tree.links)
+    signature.extend((l.from_socket.as_pointer(), l.to_socket.as_pointer(), l.is_muted, l.is_valid)
+                     for l in tree.links)
     return signature, pins
 
 
 def simple_world(world):
-    """Handle the plain Background -> World Output graph, not arbitrary world shaders."""
+    """Fast numeric edits only for a direct background and optional constant fog."""
     if (not world or world.library or world.animation_data or not world.use_nodes
             or not world.node_tree or world.node_tree.animation_data):
         return None
     tree = world.node_tree
-    if len(tree.nodes) != 2 or len(tree.links) != 1:
+    if len(tree.nodes) not in (2, 3) or len(tree.links) != len(tree.nodes) - 1:
         return None
-    link = tree.links[0]
-    bg, out = link.from_node, link.to_node
-    if (bg.type != 'BACKGROUND' or out.type != 'OUTPUT_WORLD' or bg.mute or out.mute
-            or link.is_muted or not link.is_valid or link.to_socket != out.inputs['Surface']):
+    out = next((n for n in tree.nodes if n.type == 'OUTPUT_WORLD'), None)
+    if not out or out.mute or not out.is_active_output:
         return None
+    if any(l.to_node != out or l.from_node.mute or l.is_muted or not l.is_valid
+           for l in tree.links):
+        return None
+    surf = out.inputs['Surface']
+    if len(surf.links) != 1 or surf.links[0].from_node.type != 'BACKGROUND':
+        return None
+    bg = surf.links[0].from_node
     signature = (world.as_pointer(), world.name, tree.as_pointer(), bg.name, out.name,
-                 out.target, tuple(world.color), world.use_sun_shadow if hasattr(world, 'use_sun_shadow') else None)
-    return signature, dict(node=bg.name, color=list(bg.inputs['Color'].default_value),
-                           strength=bg.inputs['Strength'].default_value)
+                 out.target, tuple(world.color),
+                 tuple(getattr(world, k, None) for k in (
+                     'use_eevee_finite_volume', 'probe_resolution', 'sun_threshold', 'sun_angle',
+                     'use_sun_shadow', 'sun_shadow_maximum_resolution', 'sun_shadow_filter_radius',
+                     'use_sun_shadow_jitter', 'sun_shadow_jitter_overblur')),
+                 tuple((l.from_socket.as_pointer(), l.to_socket.as_pointer()) for l in tree.links))
+    data = dict(node=bg.name, color=list(bg.inputs['Color'].default_value),
+                strength=bg.inputs['Strength'].default_value)
+    if len(tree.nodes) == 3:
+        links = out.inputs['Volume'].links
+        if len(links) != 1 or links[0].from_node.type != 'VOLUME_SCATTER':
+            return None
+        fog = links[0].from_node
+        signature += (fog.name, getattr(fog, 'phase', None))
+        data['fog'] = (fog.name, [(i, sock.default_value if sock.type == 'VALUE'
+                                  else list(sock.default_value))
+                                 for i, sock in enumerate(fog.inputs)
+                                 if not sock.is_linked and sock.type in ('RGBA', 'VALUE')])
+    return signature, data
+
+
+def volume_key(obj):
+    """Geometry tags accompany numeric VDB material edits. Reject actual data changes."""
+    v = obj.data
+    if (obj.library or v.library or v.animation_data or obj.animation_data or obj.modifiers
+            or obj.constraints or not v.filepath or not v.materials):
+        return None
+    return (v.as_pointer(), v.name, v.filepath, v.is_sequence, v.sequence_mode,
+            v.frame_start, v.frame_offset, v.frame_duration, obj.hide_render, obj.hide_viewport,
+            tuple((slot.link, slot.material.as_pointer() if slot.material else 0)
+                  for slot in obj.material_slots),
+            tuple(tuple(row) for row in obj.matrix_basis),
+            tuple((key, getattr(v.render, key, None)) for key in
+                  ('space', 'step_size', 'clipping', 'precision')))
 
 
 def volume_path(volume, current):
@@ -119,7 +182,7 @@ def cache_warning(scene, sources=None):
 def settings(scene):
     p = scene.sy_render
     return values(p, (x.identifier for x in p.bl_rna.properties
-                      if x.identifier not in ('name', 'rna_type', 'motion_drop', 'follow_final')))
+                      if x.identifier not in ('name', 'rna_type', 'motion_drop', 'follow_final', 'preview_device')))
 
 
 def has_geometry(layer, space):
@@ -154,8 +217,32 @@ class PoseCache:
             return self.entries[key]
 
 
+class WorkerError(RuntimeError):
+    """A failure in the isolated preview process, after host export."""
+
+
+def choose_backend(preference):
+    if preference != 'AUTO':
+        return preference
+    # Conservative default. A user can explicitly test another Vulkan
+    # implementation. The worker still checks each required device feature.
+    try:
+        import gpu
+        adapter = gpu.platform.renderer_get().upper()
+        if 'NVIDIA' in gpu.platform.vendor_get().upper() and 'RTX' in adapter:
+            return 'VULKAN'
+    except (AttributeError, RuntimeError):
+        pass
+    return 'OPENGL'
+
+
 class Preview:
-    def __init__(self, scene):
+    def __init__(self, scene, backend=None):
+        self.backend = backend or choose_backend(scene.sy_render.preview_device)
+        import gpu
+        self.packed = (self.backend == 'VULKAN' and gpu.platform.backend_type_get() == 'OPENGL'
+                       and os.getenv('SY_ADDON_NO_HALF') != '1')
+        self.hardware_query = False
         self.uid = uuid4().hex
         self.job = self.channel = self.images = self.progress = None
         self.last = self.key = None
@@ -175,6 +262,8 @@ class Preview:
         self.count = len(scene.objects)
         self.sources = [o.name for o in scene.objects if o.type == 'VOLUME'
                         or any(m.type == 'FLUID' for m in o.modifiers)]
+        self.volumes = {name: volume_key(scene.objects[name]) for name in self.sources
+                        if scene.objects[name].type == 'VOLUME'}
         self.warning = cache_warning(scene, self.sources)
         self.cache_frame = scene.frame_current
         self.materials = {m.name: inputs(m) for m in bpy.data.materials if m.users and not m.library}
@@ -187,7 +276,7 @@ class Preview:
         try:
             self.channel = wire.control(self.uid)
             self.progress = wire.progress(self.uid)
-            self.job = Job(scene, viewport=dict(uid=self.uid, pid=os.getpid()))
+            self.job = Job(scene, viewport=dict(uid=self.uid, pid=os.getpid(), backend=self.backend, half=self.packed))
             self.job.start()
             LIVE.add(self)
         except Exception:
@@ -256,7 +345,23 @@ class Preview:
             self.reset()
             return
         node_world = bool(self.world and world and any(u.id.original == world.node_tree for u in graph.updates))
-        shading = any(isinstance(u.id, bpy.types.Material) for u in graph.updates)
+        tagged = {u.id.original.as_pointer() for u in graph.updates if isinstance(u.id, bpy.types.Material)}
+        shading = bool(tagged)
+        # VDB objects get a geometry tag as well as the separate shading-only
+        # data tag. Only suppress this pair when the material delta below is
+        # supported. Unknown edits and topology changes still trigger export.
+        unchanged = {u.id.original.as_pointer() for u in graph.updates
+                     if isinstance(u.id, bpy.types.Volume) and u.is_updated_shading
+                     and not u.is_updated_geometry and not u.is_updated_transform} if tagged else set()
+        valid_volumes = set()
+        if unchanged:
+            for obj_name, prior in self.volumes.items():
+                obj = scene.objects.get(obj_name)
+                if (prior and obj and obj.type == 'VOLUME' and obj.data.as_pointer() in unchanged
+                        and volume_key(obj) == prior
+                        and any(slot.material and slot.material.as_pointer() in tagged
+                                for slot in obj.material_slots)):
+                    valid_volumes.add(obj.data.as_pointer())
         if os.getenv('SY_ADDON_TRACE'):
             print('GRAPH', [(type(u.id).__name__,u.id.name,u.is_updated_geometry,
                          u.is_updated_transform,u.is_updated_shading) for u in graph.updates][:14], flush=True)
@@ -268,6 +373,10 @@ class Preview:
             if isinstance(item, bpy.types.Object):
                 if item.library or self.objects.get(name) != item.as_pointer():
                     self.reset()
+                elif (item.type == 'VOLUME' and update.is_updated_shading
+                      and not update.is_updated_transform and item.data.as_pointer() in valid_volumes
+                      and self.volumes.get(name) is not None and volume_key(item) == self.volumes[name]):
+                    continue
                 elif update.is_updated_geometry and item.type not in ('LIGHT', 'CAMERA'):
                     self.reset()
                 elif update.is_updated_transform:
@@ -279,6 +388,8 @@ class Preview:
                     edits['lights', name] = values(item, LIGHT_ATTRS)
             elif isinstance(item, bpy.types.Mesh) and shading and not update.is_updated_geometry:
                 # Editing a shared material also tags every mesh using it.
+                continue
+            elif isinstance(item, bpy.types.Volume) and item.as_pointer() in valid_volumes:
                 continue
             elif isinstance(item, bpy.types.Material):
                 mats.add(name)
@@ -293,7 +404,7 @@ class Preview:
                 owner = self.trees.get(item.as_pointer())
                 if owner:
                     mats.add(owner)
-                elif not shading:
+                else:
                     self.reset()
             elif not isinstance(item, (bpy.types.Scene, bpy.types.Screen, bpy.types.WindowManager,
                                        bpy.types.WorkSpace, bpy.types.Camera)):
@@ -384,7 +495,7 @@ class Preview:
         import json
         try:
             stats = dict(meta['startup'])
-            stats.update(version='0.2.3', size=self.images.size,
+            stats.update(version='0.2.4', size=self.images.size,
                          launch=round(self.job.launched-self.started, 4),
                          received=round(now()-self.started, 4))
             # Only read the small prefix for the very first actual draw. Lines
@@ -392,8 +503,12 @@ class Preview:
             with (self.job.folder/'worker.log').open('rb') as f:
                 for line in f.read(65536).decode('utf8', 'replace').splitlines():
                     m = re.fullmatch(r'SY_TIMING (static_and_default|world_sync|draw_samples) ([0-9.]+)', line)
+                    if line.startswith('SY_QUERY_BUILD '):
+                        stats['hardware_query'] = 'active=1' in line
                     if m:
                         stats.setdefault(m[1], float(m[2]))
+            self.backend = stats.get('backend', self.backend)
+            self.hardware_query = bool(stats.get('hardware_query'))
             text = json.dumps(stats, allow_nan=False)
             print('SY_PREVIEW_STARTUP', text, flush=True)
             folder = Path(bpy.utils.user_resource('DATAFILES',create=True))
@@ -412,7 +527,7 @@ class Preview:
         if result:
             self.seq, meta = result
             if 'error' in meta:
-                raise RuntimeError(meta['error'])
+                raise WorkerError(meta['error'])
             if meta.get('startup'):
                 self.save_startup(meta)
             late = meta['id'] != self.id
@@ -430,7 +545,7 @@ class Preview:
                 return None
             if self.last and self.last['id'] > meta['id']:
                 return None
-            pixels = self.images.read(meta['serial'])
+            pixels = self.images.read(meta['serial'], packed=self.packed)
             if pixels is not None:
                 # A lagging image can be displayed during navigation but must
                 # never be stored under the current pose.
@@ -442,7 +557,7 @@ class Preview:
                 f.seek(max(0, os.fstat(f.fileno()).st_size-1200))
                 log = f.read().decode('utf8', errors='replace')
             print(log, flush=True)
-            raise RuntimeError('SY preview stopped')
+            raise WorkerError('SY preview stopped')
         return None
 
     def dirty(self):

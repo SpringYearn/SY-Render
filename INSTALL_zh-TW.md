@@ -1,66 +1,27 @@
-# SY Render — 官方 Blender 4.5 外掛
+# SY Render 0.2.4｜官方 Blender 4.5 外掛
 
-Windows x64／外掛0.1.2／原生核心Blender4.5.5＋SY `1d5ee7b6b8e9`／2026-10-23
+Windows x64。使用官方 Blender 的「渲染引擎 → SY Render」，按視圖右上第四顆球。初次建立場景和著色器時，左下角會顯示階段與經過時間。SY 核心隨外掛安裝，在獨立程序中運作。無需更換官方 Blender，EEVEE、Cycles 與原有專案可繼續使用。
 
-## 安裝到你目前的官方4.5
+## 安裝或更新
 
-1. 保留 `SY_Render_0.1.2_Blender_4.5_Windows_x64.zip`，**不用先解壓縮**。`SOURCE_ONLY`／`Corresponding_Source` 是開發者原始碼，**不要安裝到 Blender**。
-2. 在官方Blender4.5開啟「編輯 → 偏好設定 → 附加元件」，右上角選單選「從磁碟安裝／Install from Disk」。
-3. 選這個ZIP並安裝，搜尋 **SY Render**，勾選啟用。必要時儲存偏好設定。
-4. 關閉偏好設定，到「渲染屬性 → 渲染引擎」選 **SY Render**。EEVEE和Cycles仍可選。
-5. 開啟專案副本，使用第四顆「渲染」球預覽；按F12產生成品。
+1. 下載 [SY_Render_0.2.4_Blender_4.5_Windows_x64.zip](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.4/SY_Render_0.2.4_Blender_4.5_Windows_x64.zip)。保留 ZIP 原樣。`SOURCE_ONLY`、`Source code`、`sy_static.zip` 和 `.patch` 都不能裝為外掛。
+2. 儲存專案，關閉其他 Blender 視窗。若裝有先前的 SY Render，先在偏好設定中停用它，移除舊版 SY Render，再重開 Blender。請保留自己的專案、烘焙與舊版安裝 ZIP。
+3. 在官方 Blender 4.5 選「編輯 → 偏好設定 → 附加元件」，按右上角選單的「從磁碟安裝」，選取完整 ZIP，啟用 SY Render。若關閉了自動儲存偏好設定，請手動儲存。
+4. 在渲染屬性選 SY Render。可從 [發行頁](https://github.com/SpringYearn/SY-Render/releases/tag/v0.2.4) 開啟 `SY_Demo_Nocturne.blend` 核對電影光照、`SY_Demo_Glass.blend` 核對玻璃或 `SY_Demo_Studio.blend` 核對霧。按數字鍵盤 0 看攝影機，再切換渲染預覽。停穩後等待完整取樣，按 F12 檢查成品。
+5. 如需回復，停用並移除 0.2.4，重新啟動後從磁碟安裝 [0.2.3 版完整外掛](https://github.com/SpringYearn/SY-Render/releases/tag/v0.2.3)。0.2.3 無法顯示新增的光照選項。
 
-## 從0.1.0／0.1.1或誤裝原始碼包恢復
+測試平台為 Windows 11 x64、官方 Blender 4.5.5 LTS、主程式使用 OpenGL、RTX 3050 Laptop 4 GB。需要可用的桌面圖形工作階段與足夠顯存。其他 4.5 小版本、AMD、Intel 及不同驅動的表現待驗證。本包未提供 Linux、macOS、ARM64 或 Blender 5 版本。中文介面和工具提示請在 Blender 偏好設定的翻譯選項中啟用。提供繁中、簡中和英文。
 
-1. 先停止渲染，將未儲存的專案另存副本。
-2. 在「偏好設定 → 附加元件」搜尋 SY Render，展開項目確認模組／檔案位置。若位置包含 `distribution-source`，這是誤裝的來源包，請停用並移除；舊 `sy_render` 0.1.0也請停用並移除。
-3. 如果出現 `My Example Extension`／`bl_ext.user_default.my_example_extension`，請在「取得擴充套件」的已安裝項目或「附加元件」中搜尋 `My Example Extension`，展開並移除。這是舊包內的範例清單被安裝器誤認為整包身分，不是SY程式。0.1.2已排除這份範例清單；不需填補空的__init__.py。
-4. 儲存偏好設定，完全退出並重開官方 Blender，再從磁碟安裝0.1.2完整外掛ZIP。一次只啟用一份SY Render。
-5. 不需重設全部偏好、刪除其他外掛或重裝Blender。移除來源包不會刪除專案，但先前解壓到addons根目錄的依賴來源可能仍占用空間；不要不經核對便刪除其他目錄。
+## 視圖和光照
 
-SY模式保留一組通用膠片、曲線、運動模糊、景深、簡化與色彩管理控制，以及SY自己的設定。重複的EEVEE／Cycles採樣、體積、光線追蹤等面板已修正。其他外掛自行顯示的面板（如True Time Remapping）可能仍會存在，並不代表SY切換成其他渲染器。
+- 在「SY Render → 預覽後端」選「自動」。偵測到 NVIDIA RTX 時優先使用 Vulkan，其餘預設用 OpenGL。Vulkan 查詢功能不可用時仍可走軟體幾何查詢。預覽程序失敗時會嘗試切換 OpenGL。若顯示有異，可直接選 OpenGL 並重新同步。
+- 「光照與表面 → 電影光照細節」提供「套用電影光照」和「原始光照」。四個滑桿可個別調整。預設全為 0，保留原照明。這些設定會影響預覽和 F12，不改變取樣數、體積解析度、場景燈或材質節點。
+- 分層 GGX 反射調整畫面外世界交點的粗糙表面與玻璃響應。半影回光為部分遮蔽的表面補入色彩。玻璃色散在合適的螢幕內折射交界分開三個色帶。體積逆光輪廓加強受逆光照射的霧。不同場景不一定同時出現四種效果。
+- 視圖和成品各有取樣與體積解析度。移動時取樣目標最大降幅預設 25%，可以調到 0%。畫面會先顯示首個取樣，之後逐步精算。新視角會取消過時的結果。快速移動時的暫時畫面尚無完整攝影機景深，靜止後補算。F12 使用成品設定，預覽降幅不參與。
+- 播放預設沿用 Blender 同步設定，也可用逐幀檢視按鈕。建議只開一個渲染視圖。體積解析度 1 仍可能耗盡顯存，不會自動降級。需要保留高成品解析度時可單獨調整預覽。
+- 複雜節點、外部貼圖、變形、快取更新或預覽不同步時，用「重新同步 SY 場景」。未儲存的外部資源和未烘焙的模擬可能無法傳到隔離程序。請保留原始烘焙，在專案副本上測試。合成、動態模糊與鏡頭成品請用 F12 核對。
+- 若只有灰色，先看左下角進度、視圖層的可見性和輸出訊息。最近一次啟動的分段秒數在 Blender 4.5 使用者資料的 `datafiles/sy_render_last_startup.json`。新材質、更新驅動、首次開啟和切換後端仍可能需要較久。
 
-若看到「Another SY Render copy is already active」，請先完成上面的停用、移除及重開步驟。若看到「runtime is missing/incomplete／缺少SY渲染核心」，請確認安裝完整外掛ZIP，而非來源包或只複製Python檔案。
+## 散布
 
-本包內附完整SY執行核心，不需另外編譯或安裝另一份Blender；檔案較大，安裝和第一次編譯shader可能需要一些時間。請等安裝完成後再操作。建議預留至少2GB可用空間。
-
-這是傳統ZIP附加元件，顯示在「附加元件」清單，不必從擴充套件線上平台下載。安裝器由Blender自己執行，沒有修改官方blender.exe或DLL，也沒有替換EEVEE／Cycles。
-
-## 使用
-
-- 所有SY渲染選項都在渲染屬性中；使用原本官方Blender的語言、快捷鍵和偏好，無需另外匯入。
-- 新裝外掛不會替你切換原有專案的渲染器。請自行選SY，並以「另存新檔」保存副本。
-- `.blend`中的SY設定可存檔、重開。對方也需要此外掛，才能用SY渲染這份設定。
-- 第四顆球會使用真正SY核心，場景更新後在背景渲染，再更新畫面；匯出場景和啟動核心有額外開銷，**不保證和客製版原生視圖同樣即時**。第一張可能較久；大場景同步也可能暫停介面。
-- F12保留原場景解析度、取樣和SY選項。沒有為外掛自動降低成品畫質。視圖使用你設定的預覽取樣和體積解析度。
-- 反射、透射、火焰、體積、發光網格與粒子效果仍由相同SY核心計算，不是改用EEVEE替代。
-- 材質的小型縮圖採Blender的一般預覽；第四顆渲染球與F12才是SY結果。
-- 取消F12可按Esc；停用外掛／開啟另一份檔案／離開Blender時會停止外掛建立的背景核心。
-
-## 場景與已知範圍
-
-- 本包已在Windows11、官方Blender4.5.5、RTX3050Laptop4GB驗證。其他4.5.x、GPU或Windows版本仍需實機確認；Mac／Linux不適用這份執行核心。
-- 使用一般材質、幾何、燈光與已存到磁碟的外部貼圖／快取。場景會寫入私人暫存副本，貼圖與連結路徑轉為絕對路徑，原始專案和路徑不會被覆寫。
-- 尚未烘焙、只存在記憶體中的模擬，或依賴官方主程式中第三方Python回呼／自訂節點的場景，可能無法完整交給外部核心。請先將模擬烘焙為外部快取或可重用幾何。自動`blendcache_...`路徑、複雜跨檔案相依與長動畫仍需個案驗證。
-- 支援Combined及已驗證的深度／法線等渲染通道；多視角立體、完整Cryptomatte工作流程和所有合成節點組合仍待擴大驗證。請先測專案副本。
-- EEVEE、Cycles和官方程式仍保持原有版本。外掛的SY核心是固定4.5.5版，不代表把所有官方後端功能搬進SY。速度依場景而異，不承諾快於Cycles或等同Octane。
-
-## 分享給其他人
-
-請在同一個分享位置一併提供：
-
-1. `SY_Render_0.1.2_Blender_4.5_Windows_x64.zip`：可直接安裝的完整外掛。
-2. `SOURCE_ONLY_SY_Render_0.1.2.zip`：對應Blender＋SY核心、外掛、第三方來源及建置資料；僅供開發與GPL來源取得，不可作為外掛安裝。
-3. `SHA256SUMS.txt`和本安裝說明。
-
-收件者只需按上面的外掛安裝步驟，不需要使用原始碼包。保留GPL與第三方授權，並提供相同取得方式的對應來源。不要只傳執行檔，不要刪除或隱藏授權與來源。
-
-Blender／SY組合版及此外掛依GPL-3.0-or-later提供，個別原始碼和相依項依其原有SPDX／著作權標示。這是獨立修改版，不是BlenderFoundation或Octane的官方產品。
-
-## 更新與移除
-
-先停止渲染並退出Blender，再安裝更新版ZIP。若既有外掛檔案被Windows占用，請重開Blender後停用／移除舊版，再安裝新版。重開專案可保留存於`.blend`的SY設定。
-
-移除：在偏好設定的附加元件中找到SYRender，停用並按移除。外掛自己的shader快取放在Blender使用者datafiles中的`sy_render_core_cache`；可在關閉Blender後自行刪除該子資料夾。成功渲染的暫存工作會清理，失敗時保留日誌以供排查。
-
-若啟用／渲染失敗，請保留錯誤訊息、版本和顯卡／驅動資訊。F12錯誤訊息會顯示暫存日誌位置；不要關閉防毒或全域安全設定。這份客製核心未做商業憑證簽章。
+GPL-3.0-or-later。原始成品核心為 `1d5ee7b6b8e9`。互動預覽及啟用新增光照的成品使用 `sy_preview.exe`，F12 均使用 OpenGL。請一併提供 [0.2.4 原始碼與補丁](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.4/SOURCE_ONLY_SY_Render_0.2.4.zip)、[完整 SY 原生核心和相依原始碼](https://github.com/SpringYearn/SY-Render/releases/download/v0.1.2/SOURCE_ONLY_SY_Render_0.1.2.zip)、授權和建置說明。

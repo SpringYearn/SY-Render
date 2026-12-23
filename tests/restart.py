@@ -10,7 +10,7 @@ root=Path(os.environ['SY_TEST_ROOT'])
 sys.path.insert(0,str(Path(__file__).parent))
 from scenes import setup
 assert Path(sy.__file__).resolve().is_relative_to(root/'qa21')
-assert sy.bl_info['version']==(0,2,3)
+assert sy.bl_info['version']==(0,2,4)
 print('RESTARTED',sy.__file__,flush=True)
 c=bpy.context
 s=setup('fire',root/'qa21')
@@ -71,7 +71,7 @@ def tick():
         if dt>145:
             raise TimeoutError(state)
         e=next((e for e in engine.ENGINES if e._region),None)
-        if e and e._error and state not in (4,5):
+        if e and e._error and state not in (4.5,5):
             raise ValueError(e._error)
         shown=e._drawn if e else None
         if state==0 and shown:
@@ -91,6 +91,8 @@ def tick():
             v.shading.type='RENDERED'
             assert s.sy_render.viewport_samples==8 and s.sy_render.render_samples==64
             assert s.sy_render.volume_tile_size=='4' and s.sy_render.volume_tile_size_viewport=='8'
+            assert np.array_equal(outputs[0], outputs[1]), 'F12 output changed after closing preview'
+            assert not engine.LIVE and not backend.ACTIVE_JOBS
             print('POST_F12',len(engine.LIVE),len(backend.ACTIVE_JOBS),flush=True)
             area.tag_redraw()
             go(2)
@@ -101,9 +103,19 @@ def tick():
         elif state==3 and shown and shown['final'] and shown['samples']==7:
             assert e._live.key['settings']['volume_tile_size_viewport']=='4'
             print('FOLLOW',e._live.key['samples'],flush=True)
+            # Simulate a lost isolated process. On Vulkan the first failure
+            # must recover automatically with no change to scene preferences.
+            next_step = 4 if e._live.backend == 'VULKAN' else 4.5
             e._live.job.process.terminate()
-            go(4)
-        elif state==4 and e and e._error:
+            go(next_step)
+        elif state==4 and e and shown and e._live and e._fallback:
+            assert e._live.backend == 'OPENGL' and e._live.last is shown
+            assert s.sy_render.preview_device == 'AUTO'
+            assert shown['target'] == 7
+            print('PASS_AUTOMATIC_OPENGL_RETRY', flush=True)
+            e._live.job.process.terminate()
+            go(4.5)
+        elif state==4.5 and e and e._error:
             print('CRASH RECOVERY',e._error.splitlines()[0],flush=True)
             bpy.ops.render.sy_resync()
             area.tag_redraw()

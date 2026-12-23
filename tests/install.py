@@ -9,13 +9,13 @@ for key in ('CONFIG','SCRIPTS','DATAFILES','EXTENSIONS'):
     assert folder.is_relative_to(root/'qa21')
     folder.mkdir(exist_ok=True,parents=True)
 assert Path(bpy.utils.user_resource('SCRIPTS')).resolve().is_relative_to(root/'qa21')
-z=Path(os.environ.get('SY_DIST',root/'dist23'))/'SY_Render_0.2.3_Blender_4.5_Windows_x64.zip'
+z=Path(os.environ.get('SY_DIST',root/'dist24'))/'SY_Render_0.2.4_Blender_4.5_Windows_x64.zip'
 print('INSTALL',bpy.utils.user_resource('SCRIPTS'),z,flush=True)
 assert bpy.ops.preferences.addon_install(filepath=str(z),overwrite=True,enable_on_install=False)=={'FINISHED'}
 assert bpy.ops.preferences.addon_enable(module='sy_render')=={'FINISHED'}
 import sy_render
 assert Path(sy_render.__file__).resolve().is_relative_to(root/'qa21')
-assert sy_render.bl_info['version']==(0,2,3)
+assert sy_render.bl_info['version']==(0,2,4)
 print('ENABLED',sy_render.__file__,flush=True)
 bpy.context.preferences.view.language='zh_HANT'
 bpy.context.preferences.view.use_translate_interface=True
@@ -32,6 +32,39 @@ for lang in ('zh_HANT','zh_HANS'):
         assert tr.pgettext_iface(msg,'SY_RENDER') != msg
     assert tr.pgettext_iface(prop.name,'SY_RENDER') != prop.name
     assert tr.pgettext_tip(prop.description) != prop.description
+s=bpy.context.scene
+s.render.engine='SY_RENDER'
+p=s.sy_render
+names = ('finish_reflection', 'finish_shadow', 'finish_fog', 'finish_dispersion')
+assert all(getattr(p, key) == 0 for key in names)
+assert p.preview_device == 'AUTO'
+for device in ('OPENGL', 'VULKAN', 'AUTO'):
+    p.preview_device = device
+    assert p.preview_device == device
+for language in ('en_US','zh_HANT','zh_HANS'):
+    bpy.context.preferences.view.language=language
+    bpy.context.preferences.view.use_translate_tooltips=True
+    bpy.context.preferences.view.use_translate_interface=True
+    for key in (*names, 'preview_device'):
+        rna=p.bl_rna.properties[key]
+        label=bpy.app.translations.pgettext_iface(rna.name,'SY_RENDER')
+        tip=bpy.app.translations.pgettext_tip(rna.description)
+        if language.startswith('zh'): assert label!=rna.name and tip!=rna.description,(label,tip)
+        print(language,key,label,tip[:9])
+assert bpy.ops.render.sy_render_preset(preset='CINEMATIC')=={'FINISHED'}
+before=p.render_samples,p.viewport_samples,p.volume_tile_size,p.volume_tile_size_viewport
+assert bpy.ops.render.sy_render_finish(original=False)=={'FINISHED'}
+assert all(getattr(p,key)>0.0 for key in names)
+assert all(sy_render.preview.settings(s)[k] > 0 for k in names)
+job=sy_render.backend.Job(s)
+assert job.request.get('lighting_core')
+job.cleanup()
+assert bpy.ops.render.sy_render_finish(original=True)=={'FINISHED'}
+assert all(getattr(p,key)==0.0 for key in names)
+assert (p.render_samples,p.viewport_samples,p.volume_tile_size,p.volume_tile_size_viewport)==before
+job=sy_render.backend.Job(s)
+assert not job.request.get('lighting_core')
+job.cleanup()
 bpy.context.preferences.view.language='en_US'
 assert bpy.ops.wm.save_userpref()=={'FINISHED'}
 print('SAVED_OK',flush=True)

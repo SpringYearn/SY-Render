@@ -20,4 +20,25 @@ foreach($run in $Runs){
     $p.Refresh()
     Write-Output "$run exit $($p.ExitCode)"
     Get-Content "$qa\$run.log","$qa\$run.err" -Tail 6 | ForEach-Object {$_.Substring(0,[Math]::Min(220,$_.Length))}
+    if ($p.ExitCode -ne 0) {throw "$run failed with exit $($p.ExitCode)"}
+    if (Select-String -Path "$qa\$run.err","$qa\$run.log" -Pattern '^Traceback \(most recent call last\):' -Quiet) {
+        throw "Traceback in $run, see the isolated logs"
+    }
+    $markers = @{
+        'revisit.py'='^PASS_REVISIT_AND_EDIT'
+        'interrupt.py'='^INTERRUPT_RESULT .*"pass": true'
+        'restart.py'='^PASS_RESTART_F12_STOP_REOPEN_DISABLE'
+        'cancel.py'='^PASS_CANCEL_AND_RENDER'
+        'verify_preview.py'='^PASS_DISPLAY_CALLBACKS'
+    }
+    if ($markers.ContainsKey($Test) -and
+        !(Select-String -LiteralPath "$qa\$run.log" -Pattern $markers[$Test] -Quiet)) {
+        throw "Missing success marker for $run"
+    }
+    if ($Test -eq 'viewport.py') {
+        $result = Get-Content -LiteralPath "$qa\$run.json" -Raw | ConvertFrom-Json
+        if ($result.errors.Count -or $result.alive -or $result.count -lt 1) {
+            throw "$run did not present frames cleanly"
+        }
+    }
 }

@@ -13,7 +13,7 @@ else:
     sy=importlib.util.module_from_spec(spec)
     sys.modules['sy_render']=sy
     spec.loader.exec_module(sy)
-assert sy.bl_info['version']==(0,2,3)
+assert sy.bl_info['version']==(0,2,4)
 assert Path(sy.__file__).resolve().parent==folder
 if os.getenv('SY_DEMO'):
     assert bpy.context.scene.camera is not None
