@@ -21,7 +21,7 @@ try:
         digest = binary_sha256(binary)
         if (binary != (root/'runtime/sy_preview.exe').resolve()
                 or bpy.app.version[:3] != (4,5,5)
-                or manifest.get('version') != '0.2.5'
+                or manifest.get('version') != '0.2.6'
                 or manifest.get('core_commit') != request['source_commit']
                 or manifest['files'].get('runtime/sy_preview.exe') != digest):
             raise RuntimeError('Unexpected SY lighting core')

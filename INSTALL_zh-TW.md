@@ -1,20 +1,22 @@
-# SY Render 0.2.5｜官方 Blender 4.5 外掛
+# SY Render 0.2.6｜官方 Blender 4.5 外掛
 
 Windows x64。使用官方 Blender 的「渲染引擎 → SY Render」，按視圖右上第四顆球。初次建立場景和著色器時，左下角會顯示階段與經過時間。SY 核心隨外掛安裝，在獨立程序中運作。無需更換官方 Blender，EEVEE、Cycles 與原有專案可繼續使用。
 
 ## 安裝或更新
 
-1. 下載 [SY_Render_0.2.5_Blender_4.5_Windows_x64.zip](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.5/SY_Render_0.2.5_Blender_4.5_Windows_x64.zip)。保留 ZIP 原樣。`SOURCE_ONLY`、`Source code`、`sy_static.zip` 和 `.patch` 都不能裝為外掛。
+1. 下載 [SY_Render_0.2.6_Blender_4.5_Windows_x64.zip](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.6/SY_Render_0.2.6_Blender_4.5_Windows_x64.zip)。保留 ZIP 原樣。`SOURCE_ONLY`、`Source code`、`sy_static.zip` 和 `.patch` 都不能裝為外掛。
 2. 儲存專案，關閉其他 Blender 視窗。若裝有先前的 SY Render，先在偏好設定中停用它，移除舊版 SY Render，再重開 Blender。請保留自己的專案、烘焙與舊版安裝 ZIP。
 3. 在官方 Blender 4.5 選「編輯 → 偏好設定 → 附加元件」，按右上角選單的「從磁碟安裝」，選取完整 ZIP，啟用 SY Render。若關閉了自動儲存偏好設定，請手動儲存。
-4. 在渲染屬性選 SY Render。可從 [發行頁](https://github.com/SpringYearn/SY-Render/releases/tag/v0.2.5) 開啟 `SY_Demo_Nocturne.blend` 核對電影光照、`SY_Demo_Glass.blend` 核對玻璃或 `SY_Demo_Studio.blend` 核對霧。按數字鍵盤 0 看攝影機，再切換渲染預覽。停穩後等待完整取樣，按 F12 檢查成品。
-5. 如需回復，停用並移除 0.2.5，重新啟動後從磁碟安裝 [0.2.4 版完整外掛](https://github.com/SpringYearn/SY-Render/releases/tag/v0.2.4)。
+4. 在渲染屬性選 SY Render。可從 [發行頁](https://github.com/SpringYearn/SY-Render/releases/tag/v0.2.6) 開啟 `SY_Demo_Nocturne.blend` 核對電影光照、`SY_Demo_Glass.blend` 核對玻璃或 `SY_Demo_Studio.blend` 核對霧。按數字鍵盤 0 看攝影機，再切換渲染預覽。停穩後等待完整取樣，按 F12 檢查成品。
+5. 如需回復，停用並移除 0.2.6，重新啟動後從磁碟安裝 [0.2.5 版完整外掛](https://github.com/SpringYearn/SY-Render/releases/tag/v0.2.5)。
 
 測試平台為 Windows 11 x64、官方 Blender 4.5.5 LTS、主程式使用 OpenGL、RTX 3050 Laptop 4 GB。需要可用的桌面圖形工作階段與足夠顯存。其他 4.5 小版本、AMD、Intel 及不同驅動的表現待驗證。本包未提供 Linux、macOS、ARM64 或 Blender 5 版本。中文介面和工具提示請在 Blender 偏好設定的翻譯選項中啟用。提供繁中、簡中和英文。
 
-## 0.2.5 更新
+## 0.2.6 更新
 
-修正多次旋轉後視角快取超過容量時可能中斷預覽的問題。解析度 1 的預覽在符合條件時會減少體積資料寫入。重複材質的場景可重用同一輪同步中的查詢結果。含折射表面的視圖採用較穩定的間接光取樣，降低 Vulkan 與 OpenGL 在高反差交界的亮點差異。兩種後端仍可能有少量差異，移動後請等預覽完成取樣再比較。
+- 主程式可繼續使用 OpenGL。SY 的 Vulkan 預覽在解析度 1、均勻世界霧配合局部煙火等條件下，可以減少重複的體積資料。若局部介質超出預測範圍，會於同一取樣重算完整資料。複雜體積材質、前向透明或高解析度仍可能用盡顯存。
+- 符合條件的大型場景會共用完全相同的世界空間法線，保留 UV、物件屬性與光照連結。移動視角時沿用既有取樣偏好，停下後完成預覽。F12 依成品取樣與體積解析度執行。
+- 開啟同一專案更新後，請在同一視角等候完整取樣再比較。若遇到異常，可切至 OpenGL 預覽並保留版本、顯卡、驅動、體積設定、預覽與 F12 截圖供比對。
 
 ## 視圖和光照
 
@@ -28,4 +30,4 @@ Windows x64。使用官方 Blender 的「渲染引擎 → SY Render」，按視�
 
 ## 散布
 
-GPL-3.0-or-later。原始成品核心為 `1d5ee7b6b8e9`。互動預覽及啟用新增光照的成品使用 `sy_preview.exe`，F12 均使用 OpenGL。請一併提供 [0.2.5 原始碼與補丁](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.5/SOURCE_ONLY_SY_Render_0.2.5.zip)、[完整 SY 原生核心和相依原始碼](https://github.com/SpringYearn/SY-Render/releases/download/v0.1.2/SOURCE_ONLY_SY_Render_0.1.2.zip)、授權和建置說明。
+GPL-3.0-or-later。原始成品核心為 `1d5ee7b6b8e9`。互動預覽及啟用新增光照的成品使用 `sy_preview.exe`，F12 均使用 OpenGL。請一併提供 [0.2.6 原始碼與補丁](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.6/SOURCE_ONLY_SY_Render_0.2.6.zip)、[完整 SY 原生核心和相依原始碼](https://github.com/SpringYearn/SY-Render/releases/download/v0.1.2/SOURCE_ONLY_SY_Render_0.1.2.zip)、授權和建置說明。

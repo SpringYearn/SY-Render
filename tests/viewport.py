@@ -18,7 +18,7 @@ label = os.environ.get('SY_LABEL', 'run')
 dst = root/'qa21'/label
 if mode=='package':
     sys.path.insert(0,str(root/'qa21'/os.environ.get('SY_ZIP_PROFILE','zip-profile')/'scripts'/'addons'))
-elif mode in ('base','v020','v022','v023','v024','eevee'):
+elif mode in ('base','v020','v022','v023','v024','v025','eevee'):
     sys.path.insert(0,str(Path(os.environ['SY_BASELINE']).parent))
 elif mode != 'installed':
     sys.path.insert(0,str(root/'build'))
@@ -57,7 +57,7 @@ if os.environ.get('SY_VERIFY_UPLOAD') == '1':
 
 if mode != 'installed':
     if mode == 'package':
-        assert sy_render.bl_info['version']==(0,2,5)
+        assert sy_render.bl_info['version']==(0,2,6)
         print('Testing',sy_render.__file__,flush=True)
     if mode not in ('eevee','base'):
         original_draw = engine.SYRenderEngine.view_draw
@@ -70,7 +70,7 @@ if mode != 'installed':
         engine.SYRenderEngine.view_draw = read_frame
     sy_render.register()
 else:
-    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,5)
+    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,6)
 c = bpy.context
 s = setup(kind, root/'qa21')
 s.render.engine = 'SY_RENDER'
@@ -82,7 +82,7 @@ if os.getenv('SY_LIGHT_FINISH') == '1':
     bpy.ops.render.sy_render_finish(original=False)
 variant = os.getenv('SY_TEST_VARIANT','')
 if variant:
-    assert mode in ('package','v022','v023','v024') and kind=='glass'
+    assert mode in ('package','v022','v023','v024','v025') and kind=='glass'
     if variant=='nogi':
         s.sy_render.use_fast_gi = False
     elif variant=='norays':
@@ -153,7 +153,8 @@ capture_pose = {}
 duration = float(os.getenv('SY_DURATION','3.5'))
 fixed_steps = int(os.getenv('SY_ORBIT_STEPS', '0'))
 if fixed_steps:
-    assert mode in ('v024','package') and kind=='prism' and s.sy_render.viewport_samples==1
+    assert mode in ('new','v024','v025','package') and s.sy_render.viewport_samples == 1
+    assert kind in ('prism','large','arena','fog','fire','portrait','textured','mixed','glass')
     assert 2 <= fixed_steps <= 256 and duration > 0
 motion_start = None
 state = 'warm'

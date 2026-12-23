@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Summarize viewport timings and compare raw linear RGBA images without recording paths.
-Usage: python tests/measure.py <qa21> v024_fog_t1 package_fog_t1 eevee_fog_t1
+Usage: python tests/measure.py <qa21> v025_fog_t1 package_fog_t1 eevee_fog_t1
 """
 import json
 from pathlib import Path
@@ -63,6 +63,13 @@ def stats(folder, name, expected=32):
     result['settle_ms'] = round(1000 * (finals[-1]['present'] - finals[-1]['sent']), 3)
     result['startup'] = next((json.loads(line.split(' ', 1)[1]) for line in lines
                               if line.startswith('SY_PREVIEW_STARTUP ')), {})
+    path = ('sent', 'picked', 'submitted', 'ready', 'received', 'copied', 'uploaded', 'display', 'present')
+    if all(all(k in row for k in path) for row in records):
+        stamps = np.array([[row[k] for k in path] for row in records])
+        intervals = np.diff(stamps, axis=1)
+        assert np.isfinite(intervals).all() and np.all(intervals >= 0), name
+        result['median_path_ms'] = {end + '-' + begin: round(float(med), 4)
+            for begin, end, med in zip(path, path[1:], np.median(intervals, axis=0)*1000)}
     return result
 
 

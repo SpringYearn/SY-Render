@@ -1,3 +1,13 @@
+# 0.2.6 preview
+
+2026-12-23. Official Blender 4.5 add-on for Windows x64.
+
+- Store uniform extinction suffixes once per column in eligible Vulkan tile 1 previews. Keep full-resolution volume lighting, jitter, shadow samples and the source grid. Validate local occupancy and emission on the GPU and replay from full storage on any miss.
+- Use tighter emission allocations and reuse the extinction storage after scattering for the visible transmittance prefixes.
+- Deduplicate exact FP32 normals in large hardware query scenes when the indexed layout shrinks storage. Keep optional UV records, object IDs, individual light links and original hit order. Reuse identical single-material mesh batch requests within one sync.
+- Skip overwritten reflection work on single-closure Vulkan transmission except Burley subsurface. Avoid stale camera work and reuse a CPU upload buffer only for transient frames. Expose stage timestamps to the test harness.
+- Keep the separate F12 settings and the original final renderer. Include a refreshed set of 88 static Vulkan shader modules, reproducible tests and GPL source links.
+
 # 0.2.5 preview
 
 2026-12-23. Official Blender 4.5 add-on for Windows x64.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 bl_info = {
     'name': 'SY Render', 'author': 'SY Render contributors',
-    'version': (0, 2, 5), 'blender': (4, 5, 0),
+    'version': (0, 2, 6), 'blender': (4, 5, 0),
     'location': 'Properties > Render > Render Engine',
     'description': 'Native SY rendering through an included isolated core',
     'category': 'Render',

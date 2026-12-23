@@ -9,13 +9,13 @@ for key in ('CONFIG','SCRIPTS','DATAFILES','EXTENSIONS'):
     assert folder.is_relative_to(root/'qa21')
     folder.mkdir(exist_ok=True,parents=True)
 assert Path(bpy.utils.user_resource('SCRIPTS')).resolve().is_relative_to(root/'qa21')
-z=Path(os.environ.get('SY_DIST',root/'dist25'))/'SY_Render_0.2.5_Blender_4.5_Windows_x64.zip'
+z=Path(os.environ.get('SY_DIST',root/'dist26'))/'SY_Render_0.2.6_Blender_4.5_Windows_x64.zip'
 print('INSTALL',bpy.utils.user_resource('SCRIPTS'),z,flush=True)
 assert bpy.ops.preferences.addon_install(filepath=str(z),overwrite=True,enable_on_install=False)=={'FINISHED'}
 assert bpy.ops.preferences.addon_enable(module='sy_render')=={'FINISHED'}
 import sy_render
 assert Path(sy_render.__file__).resolve().is_relative_to(root/'qa21')
-assert sy_render.bl_info['version']==(0,2,5)
+assert sy_render.bl_info['version']==(0,2,6)
 print('ENABLED',sy_render.__file__,flush=True)
 
 # Stress eviction by both count and byte size, including re-insertion and LRU.

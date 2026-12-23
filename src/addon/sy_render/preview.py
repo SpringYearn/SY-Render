@@ -245,6 +245,7 @@ class Preview:
         import gpu
         self.packed = (self.backend == 'VULKAN' and gpu.platform.backend_type_get() == 'OPENGL'
                        and os.getenv('SY_ADDON_NO_HALF') != '1')
+        self.reuse_upload = os.getenv('SY_ADDON_OWNED_UPLOAD') != '1'
         self.hardware_query = False
         self.uid = uuid4().hex
         self.job = self.channel = self.images = self.progress = None
@@ -498,7 +499,7 @@ class Preview:
         import json
         try:
             stats = dict(meta['startup'])
-            stats.update(version='0.2.5', size=self.images.size,
+            stats.update(version='0.2.6', size=self.images.size,
                          launch=round(self.job.launched-self.started, 4),
                          received=round(now()-self.started, 4))
             # Only read the small prefix for the very first actual draw. Lines
@@ -548,7 +549,12 @@ class Preview:
                 return None
             if self.last and self.last['id'] > meta['id']:
                 return None
-            pixels = self.images.read(meta['serial'], packed=self.packed)
+            # Only the immediate host upload consumes a late image. Never
+            # let a transient buffer escape into a pose or animation cache.
+            meta['received'] = now()
+            pixels = self.images.read(meta['serial'], packed=self.packed,
+                                      transient=late and self.reuse_upload)
+            meta['copied'] = now()
             if pixels is not None:
                 # A lagging image can be displayed during navigation but must
                 # never be stored under the current pose.

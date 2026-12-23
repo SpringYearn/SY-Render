@@ -10,7 +10,7 @@ root=Path(os.environ['SY_TEST_ROOT'])
 sys.path.insert(0,str(Path(__file__).parent))
 from scenes import setup
 assert Path(sy.__file__).resolve().is_relative_to(root/'qa21')
-assert sy.bl_info['version']==(0,2,5)
+assert sy.bl_info['version']==(0,2,6)
 print('RESTARTED',sy.__file__,flush=True)
 c=bpy.context
 s=setup('fire',root/'qa21')

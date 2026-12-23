@@ -163,6 +163,7 @@ class SYRenderEngine(bpy.types.RenderEngine):
                         self._texture = gpu.types.GPUTexture(
                             (region.width, region.height), format='RGBA16F',
                             data=gpu.types.Buffer('FLOAT', pixels.size, pixels))
+                    meta['uploaded'] = now()
         except Exception as exc:
             reason = 'Not enough space for preview' if getattr(exc, 'errno', None) == 28 else str(exc)
             save_error(self._live, exc)
@@ -210,7 +211,7 @@ def save_error(state, exc):
     from pathlib import Path
     try:
         root = Path(bpy.utils.user_resource('DATAFILES', create=True))
-        payload = dict(addon='0.2.5', blender=bpy.app.version_string,
+        payload = dict(addon='0.2.6', blender=bpy.app.version_string,
                        backend=getattr(state, 'backend', ''),
                        type=type(exc).__name__, errno=getattr(exc, 'errno', None),
                        phase=state.phase if state else 'Starting SY preview',

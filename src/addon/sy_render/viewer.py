@@ -107,7 +107,7 @@ def serve():
     manifest = json.loads(manifest_path.read_text(encoding='utf8'))
     import shader_seed
     digest = shader_seed.binary_sha256(binary)
-    if (manifest.get('version') != '0.2.5' or digest != manifest['files'].get('runtime/sy_preview.exe')
+    if (manifest.get('version') != '0.2.6' or digest != manifest['files'].get('runtime/sy_preview.exe')
             or manifest.get('core_commit') != request['source_commit']):
         raise RuntimeError('Unexpected SY preview package. Reinstall the complete ZIP.')
     if (gpu.platform.backend_type_get() == 'VULKAN'
@@ -199,6 +199,13 @@ def camera_frame(scene, layer, cmd, view, proj, samples):
         r.image_settings.color_depth = depth
 
 
+def same_epoch(previous, latest):
+    """Supersede only camera poses of the very same render state."""
+    return all(previous.get(k) == latest.get(k) for k in (
+        'layer', 'frame', 'sub', 'buffer', 'optics', 'revision', 'playing',
+        'lens', 'clip', 'size', 'samples', 'drop', 'settings', 'changes'))
+
+
 def draw_loop(seeded):
     global interrupted
     startup = None
@@ -219,6 +226,7 @@ def draw_loop(seeded):
     off = images = None
     seq = serial = 0
     previous = {}
+    superseded = False
     # Changes may be applied just as a newer request pre-empts the draw.
     # Keep the pending graph update until a real pass consumes it.
     update = True
@@ -237,7 +245,7 @@ def draw_loop(seeded):
             seq, cmd = packet
             if cmd.get('stop'):
                 break
-            since = now()
+            since = picked = now()
             if not images or images.uid != cmd['buffer']:
                 if off:
                     off.free()
@@ -262,18 +270,21 @@ def draw_loop(seeded):
                     if old.get((kind, name)) != change:
                         apply_delta((kind, name, change))
                         update = True
-            for key, value in cmd['settings'].items():
-                # The bundled RNA panel predates the extra ID properties.
-                # The SY core reads their numeric values directly on sync.
-                if key in ('finish_reflection', 'finish_shadow', 'finish_fog', 'finish_dispersion'):
-                    if scene.sy_render.get(key, 0.0) != value:
-                        scene.sy_render[key] = float(value)
-                        scene.update_tag()
+            # Camera-only messages have the same complete settings snapshot.
+            # A frame/layer/edit update still validates all evaluated values.
+            if update or cmd['settings'] != previous.get('settings'):
+                for key, value in cmd['settings'].items():
+                    # The bundled RNA panel predates the extra ID properties.
+                    # The SY core reads their numeric values directly on sync.
+                    if key in ('finish_reflection', 'finish_shadow', 'finish_fog', 'finish_dispersion'):
+                        if scene.sy_render.get(key, 0.0) != value:
+                            scene.sy_render[key] = float(value)
+                            scene.update_tag()
+                            update = True
+                        continue
+                    if key != 'viewport_samples' and getattr(scene.sy_render, key) != value:
+                        setattr(scene.sy_render, key, value)
                         update = True
-                    continue
-                if key != 'viewport_samples' and getattr(scene.sy_render, key) != value:
-                    setattr(scene.sy_render, key, value)
-                    update = True
             view, proj = Matrix(cmd['view']), Matrix(cmd['proj'])
             if cmd['clip'] != previous.get('clip'):
                 space.clip_start, space.clip_end = cmd['clip']
@@ -313,6 +324,16 @@ def draw_loop(seeded):
                 if update:
                     c.view_layer.update()
                     update = False
+                # If graph evaluation just spanned another command, consume
+                # it before beginning an expensive pass. Always submit the
+                # first image and do not starve playback or animated scenes.
+                if (serial and not superseded and not idx and not cmd.get('playing') and not cmd.get('optics')
+                        and wire.WORD.unpack_from(channel)[0] != seq):
+                    newer = wire.get(channel, previous=seq)
+                    if newer and (newer[1].get('stop') or same_epoch(cmd, newer[1])):
+                        superseded = True
+                        break
+                superseded = False
                 start = now()
                 if serial == 0:
                     wire.send(channel, {"phase": "Rendering first image"}, wire.PHASE)
@@ -412,7 +433,8 @@ def draw_loop(seeded):
                 wire.send(channel, dict(id=cmd['id'], frame=cmd['frame'], sub=cmd['sub'],
                           serial=serial, buffer=images.uid, samples=samples, target=target,
                           final=idx == len(stages)-1, sent=cmd['sent'], ready=ready,
-                          lens=lens, gpu=drawn-start, read=read-drawn, transfer=ready-read,
+                          picked=picked, submitted=start, lens=lens, gpu=drawn-start,
+                          read=read-drawn, transfer=ready-read,
                           startup=startup, interrupted=interrupted), wire.REPLY)
                 startup = None
     finally:
