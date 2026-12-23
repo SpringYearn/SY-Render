@@ -107,7 +107,7 @@ def serve():
     manifest = json.loads(manifest_path.read_text(encoding='utf8'))
     import shader_seed
     digest = shader_seed.binary_sha256(binary)
-    if (manifest.get('version') != '0.2.4' or digest != manifest['files'].get('runtime/sy_preview.exe')
+    if (manifest.get('version') != '0.2.5' or digest != manifest['files'].get('runtime/sy_preview.exe')
             or manifest.get('core_commit') != request['source_commit']):
         raise RuntimeError('Unexpected SY preview package. Reinstall the complete ZIP.')
     if (gpu.platform.backend_type_get() == 'VULKAN'

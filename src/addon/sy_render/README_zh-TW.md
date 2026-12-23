@@ -1,6 +1,10 @@
-# SY Render 0.2.4｜官方 Blender 4.5 外掛
+# SY Render 0.2.5｜官方 Blender 4.5 外掛
 
 Windows x64。使用官方 Blender 的「渲染引擎 → SY Render」，按視圖右上第四顆球。初次建立場景和著色器時，左下角會顯示階段與經過時間。SY 核心隨外掛安裝，在獨立程序中運作。無需更換官方 Blender，EEVEE、Cycles 與原有專案可繼續使用。
+
+## 0.2.5 更新
+
+修正多次旋轉後視角快取超過容量時可能中斷預覽的問題。解析度 1 的預覽在符合條件時會減少體積資料寫入。重複材質的場景可重用同一輪同步中的查詢結果。含折射表面的視圖採用較穩定的間接光取樣，降低 Vulkan 與 OpenGL 在高反差交界的亮點差異。兩種後端仍可能有少量差異，移動後請等預覽完成取樣再比較。
 
 ## 視圖和光照
 
@@ -14,4 +18,4 @@ Windows x64。使用官方 Blender 的「渲染引擎 → SY Render」，按視�
 
 ## 散布
 
-GPL-3.0-or-later。原始成品核心為 `1d5ee7b6b8e9`。互動預覽及啟用新增光照的成品使用 `sy_preview.exe`，F12 均使用 OpenGL。請一併提供 [0.2.4 原始碼與補丁](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.4/SOURCE_ONLY_SY_Render_0.2.4.zip)、[完整 SY 原生核心和相依原始碼](https://github.com/SpringYearn/SY-Render/releases/download/v0.1.2/SOURCE_ONLY_SY_Render_0.1.2.zip)、授權和建置說明。
+GPL-3.0-or-later。原始成品核心為 `1d5ee7b6b8e9`。互動預覽及啟用新增光照的成品使用 `sy_preview.exe`，F12 均使用 OpenGL。請一併提供 [0.2.5 原始碼與補丁](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.5/SOURCE_ONLY_SY_Render_0.2.5.zip)、[完整 SY 原生核心和相依原始碼](https://github.com/SpringYearn/SY-Render/releases/download/v0.1.2/SOURCE_ONLY_SY_Render_0.1.2.zip)、授權和建置說明。

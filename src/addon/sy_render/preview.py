@@ -209,7 +209,10 @@ class PoseCache:
         self.entries[key] = (meta.copy(), data)
         self.bytes += data.nbytes
         while len(self.entries) > 16 or self.bytes > 128 * 1024**2:
-            self.bytes -= self.entries.popitem(last=False)[1].nbytes
+            # OrderedDict returns (pose, (metadata, image)). Only the image
+            # contributes to the byte cap. Drop its reference after eviction.
+            _pose, (_metadata, pixels) = self.entries.popitem(last=False)
+            self.bytes -= pixels.nbytes
 
     def get(self, key):
         if key in self.entries:
@@ -495,7 +498,7 @@ class Preview:
         import json
         try:
             stats = dict(meta['startup'])
-            stats.update(version='0.2.4', size=self.images.size,
+            stats.update(version='0.2.5', size=self.images.size,
                          launch=round(self.job.launched-self.started, 4),
                          received=round(now()-self.started, 4))
             # Only read the small prefix for the very first actual draw. Lines

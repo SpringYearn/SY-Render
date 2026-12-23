@@ -1,39 +1,41 @@
-# SY Render 0.2.4 · Blender 4.5 外掛
+# SY Render 0.2.5 · Blender 4.5 外掛
 
-**[下載 Windows x64 安裝 ZIP](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.4/SY_Render_0.2.4_Blender_4.5_Windows_x64.zip)**　｜　[範例與校驗碼](https://github.com/SpringYearn/SY-Render/releases/tag/v0.2.4)　｜　[安裝、更新與回復](docs/INSTALL_0.2.4_zh-TW.md)
+**[下載 Windows x64 安裝 ZIP](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.5/SY_Render_0.2.5_Blender_4.5_Windows_x64.zip)**　｜　[範例與校驗碼](https://github.com/SpringYearn/SY-Render/releases/tag/v0.2.5)　｜　[安裝、更新與回復](docs/INSTALL_0.2.5_zh-TW.md)
 
 在官方 Blender 4.5 的渲染引擎清單選 **SY Render**。外掛隨附獨立的 SY 核心，保留原有的 EEVEE 和 Cycles。視圖右上角第四顆球可漸進預覽，F12 使用獨立的成品設定。
 
-![Nocturne · SY Render 0.2.4 F12，1280 × 800、64 取樣](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.4/SY_View_Nocturne.png)
+![Nocturne · 沿用 SY Render 0.2.4 F12，1280 × 800、64 取樣](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.5/SY_View_Nocturne.png)
 
-[下載 Nocturne 場景](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.4/SY_Demo_Nocturne.blend) · [玻璃](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.4/SY_Demo_Glass.blend) · [棚拍霧](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.4/SY_Demo_Studio.blend)
+[下載 Nocturne 場景](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.5/SY_Demo_Nocturne.blend) · [玻璃](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.5/SY_Demo_Glass.blend) · [棚拍霧](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.5/SY_Demo_Studio.blend)
 
 ## 開始使用
 
-1. 在「編輯 → 偏好設定 → 附加元件 → 從磁碟安裝」選上方的完整外掛 ZIP，啟用 SY Render。更新時先依[說明](docs/INSTALL_0.2.4_zh-TW.md)移除舊版。SOURCE_ONLY、Source code 和補丁是開發檔案。
+1. 在「編輯 → 偏好設定 → 附加元件 → 從磁碟安裝」選上方的完整外掛 ZIP，啟用 SY Render。更新時先依[說明](docs/INSTALL_0.2.5_zh-TW.md)移除舊版。SOURCE_ONLY、Source code 和補丁是開發檔案。
 2. 在渲染屬性選 SY Render，啟用渲染預覽。在支援的 NVIDIA RTX 上，「預覽後端 → 自動」會優先用 Vulkan。若需比對舊版用色或遇到顯示問題，可選 OpenGL。
 3. 展開「SY Render → 光照與表面 → 電影光照細節」，按「套用電影光照」。分層反射、有色半影、體積逆光與玻璃色散可個別調整。「原始光照」把四個增益歸零，沿用原本的 F12 核心。既有場景預設維持原光照。上圖的 Nocturne 另有場景專用燈光、材質、構圖和增益。
 
 ## 旋轉視角的速度
 
-Windows 11、官方 Blender 4.5.5 LTS、RTX 3050 Laptop 4 GB。視圖 1280 × 720，連續旋轉 6 秒，三輪中位數，單位為每秒顯示的新視角數。
+在官方 Blender 4.5.5、RTX 3050 Laptop 4 GB、1280 × 720 上實測。SY 每種場景連續旋轉三輪，表中為實際顯示新視角的 FPS 中位數。舊版和新版沿用相同網格、陰影步數和取樣設定。停穩後兩者均完成 32 取樣。
 
-| 場景 | SY 0.2.3 | SY 0.2.4 自動 | 同機 EEVEE |
+| 場景 | 0.2.4 | 0.2.5 | 同機 EEVEE 單輪 |
 | --- | ---: | ---: | ---: |
-| 火焰、VDB 煙霧與世界霧 | 7.5 | **35.3** | 62.0 |
-| 2,048 個連結副本 | 5.0 | **26.3** | 40.2 |
-| 玻璃、金屬與反射 | 21.2 | **41.5** | 62.3 |
+| VDB 火焰、世界霧，體積解析度 1 | 8.67 | **9.50** | 0.50† |
+| 2,048 個連結副本 | 25.40 | **25.90** | 43.90 |
+| 2,048 個連結副本與煙霧，體積解析度 8 | 24.60 | **25.10** | 39.50 |
 
-**把體積霧和 2,048 個連結副本放入同一個場景，持續轉動一分鐘**，SY 從 4.78 提升到 25.25 FPS。套用電影光照為 24.95 FPS，同機 EEVEE 為 36.70 FPS。每次建立新的 SY 快取，在另一個相同設定的霧場景中，附上 92 個預編譯模組後，首圖中位時間從 15.16 秒縮短到 5.39 秒。
+† 最高體積解析度下 EEVEE 只更新了 3 個視角，全桌面顯存一度達 3,728 MiB。此數字受硬體和測試設定限制。大場景的 SY 速度仍落後 EEVEE。另一次一分鐘混合場景旋轉測試中，SY 的第 99 百分位幀間隔從 60.9 ms 降到 48.1 ms。
 
-移動中先顯示第一個取樣，停穩後回到 32 取樣。視圖尺寸、射線解析度、體積網格和陰影步數維持相同。EEVEE 使用相近的共用設定，光照模型與顯示途徑各有不同。最高體積解析度 1 在這台機器的 720p 霧場景仍約 8.7 FPS。Vulkan 與 OpenGL 在高反差玻璃和部分邊緣有局部差異。其他顯卡和驅動仍待驗證。
+## 玻璃與預覽穩定性
 
-- [完整基準、首次編譯與畫質比對](docs/QA_0.2.4_zh-TW.md) · [量測資料](docs/evidence/0.2.4/summary.json)
-- [渲染技術與設計取捨](docs/RESEARCH_0.2.4_zh-TW.md) · [版本記錄](docs/CHANGELOG.md)
+高反差玻璃場景完成 32 取樣後，Vulkan 與 OpenGL 差異超過 8 個色階的像素，正面由 147 降到 1，斜角由 35 降到 3。兩個後端均更新了間接光取樣。移動時仍可能有亮邊和噪點，單取樣在部分旋轉路徑仍有較大的跨後端差異。本版也修正了超過快取容量時預覽中斷的問題。
+
+- [完整測試與限制](docs/QA_0.2.5_zh-TW.md) · [量測記錄](docs/evidence/0.2.5/summary.json)
+- [技術背景](docs/RESEARCH_0.2.4_zh-TW.md) · [版本記錄](docs/CHANGELOG.md)
 
 ## 原始碼與授權
 
-[GPL-3.0-or-later](COPYING)。重建需要 [0.2.4 外掛、累積補丁及測試](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.4/SOURCE_ONLY_SY_Render_0.2.4.zip) 和 [完整原生核心與相依原始碼](https://github.com/SpringYearn/SY-Render/releases/download/v0.1.2/SOURCE_ONLY_SY_Render_0.1.2.zip)。請參閱[建置說明](BUILD.md)。發布時請一併提供相符原始碼和授權。
+[GPL-3.0-or-later](COPYING)。重建需要 [0.2.5 外掛、累積補丁及測試](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.5/SOURCE_ONLY_SY_Render_0.2.5.zip) 和 [完整原生核心與相依原始碼](https://github.com/SpringYearn/SY-Render/releases/download/v0.1.2/SOURCE_ONLY_SY_Render_0.1.2.zip)。請參閱[建置說明](BUILD.md)。發布時請一併提供相符原始碼和授權。
 
 ## 歷史版本 0.1.2
 

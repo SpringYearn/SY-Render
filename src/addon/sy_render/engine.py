@@ -210,7 +210,7 @@ def save_error(state, exc):
     from pathlib import Path
     try:
         root = Path(bpy.utils.user_resource('DATAFILES', create=True))
-        payload = dict(addon='0.2.4', blender=bpy.app.version_string,
+        payload = dict(addon='0.2.5', blender=bpy.app.version_string,
                        backend=getattr(state, 'backend', ''),
                        type=type(exc).__name__, errno=getattr(exc, 'errno', None),
                        phase=state.phase if state else 'Starting SY preview',

@@ -14,7 +14,7 @@ sys.path.insert(0,str(Path(__file__).parent))
 from scenes import setup
 if mode=='package':
     sys.path.insert(0,str(qa/'zip-profile'/'scripts'/'addons'))
-elif mode in ('v022','v023'):
+elif mode in ('v022','v023','v024'):
     sys.path.insert(0,str(Path(os.environ['SY_BASELINE']).parent))
 else:
     sys.path.insert(0,str(root/'build'))

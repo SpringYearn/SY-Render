@@ -1,3 +1,13 @@
+# 0.2.5 preview
+
+2026-12-23. Official Blender 4.5 add-on for Windows x64.
+
+- At volume tile size 1, limit in-place Vulkan preview writes to the prefixes used by the depth resolve. Preserve the full shadow extinction data, jitter, transport integration and guard samples. Keep the existing path for forward surfaces.
+- Avoid redundant world-only volume grid sampling, duplicate shadow tile requests and consecutive identical mesh/material lookups. Pair independent shadow fetches while preserving hit evaluation order.
+- In refractive previews, index the secondary light sequence by integer receiver coordinates to reduce cross-backend variation at high-contrast edges. The default F12 worker stays unchanged.
+- Fix the LRU image accounting when an old pose leaves the cache. Test repeated eviction at the existing 128 MiB or 16-view limits and on both actual preview backends.
+- Add short-arc prism comparisons and a 0.2.4 baseline to the viewport tests. See [the benchmark report](QA_0.2.5_zh-TW.md) for limitations and remaining differences.
+
 # 0.2.4 preview
 
 2026-12-23. Official Blender 4.5 add-on for Windows x64.

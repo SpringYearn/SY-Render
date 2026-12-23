@@ -17,8 +17,8 @@ kind = os.environ.get('SY_SCENE', 'glass')
 label = os.environ.get('SY_LABEL', 'run')
 dst = root/'qa21'/label
 if mode=='package':
-    sys.path.insert(0,str(root/'qa21'/'zip-profile'/'scripts'/'addons'))
-elif mode in ('base','v020','v022','v023','eevee'):
+    sys.path.insert(0,str(root/'qa21'/os.environ.get('SY_ZIP_PROFILE','zip-profile')/'scripts'/'addons'))
+elif mode in ('base','v020','v022','v023','v024','eevee'):
     sys.path.insert(0,str(Path(os.environ['SY_BASELINE']).parent))
 elif mode != 'installed':
     sys.path.insert(0,str(root/'build'))
@@ -57,7 +57,7 @@ if os.environ.get('SY_VERIFY_UPLOAD') == '1':
 
 if mode != 'installed':
     if mode == 'package':
-        assert sy_render.bl_info['version']==(0,2,4)
+        assert sy_render.bl_info['version']==(0,2,5)
         print('Testing',sy_render.__file__,flush=True)
     if mode not in ('eevee','base'):
         original_draw = engine.SYRenderEngine.view_draw
@@ -70,7 +70,7 @@ if mode != 'installed':
         engine.SYRenderEngine.view_draw = read_frame
     sy_render.register()
 else:
-    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,4)
+    assert hasattr(bpy.types.Scene,'sy_render') and sy_render.bl_info['version']==(0,2,5)
 c = bpy.context
 s = setup(kind, root/'qa21')
 s.render.engine = 'SY_RENDER'
@@ -82,7 +82,7 @@ if os.getenv('SY_LIGHT_FINISH') == '1':
     bpy.ops.render.sy_render_finish(original=False)
 variant = os.getenv('SY_TEST_VARIANT','')
 if variant:
-    assert mode in ('package','v022','v023') and kind=='glass'
+    assert mode in ('package','v022','v023','v024') and kind=='glass'
     if variant=='nogi':
         s.sy_render.use_fast_gi = False
     elif variant=='norays':
@@ -137,8 +137,24 @@ rv.view_location = Vector((0,0,1.35))
 rv.view_distance = 5.6
 if os.getenv('SY_ORTHO')=='1':
     rv.view_perspective='ORTHO'
+    # In an orthographic view the near plane can sit hundreds of metres
+    # behind the viewer. Keep the full default unless testing a short clip.
+    if os.getenv('SY_ORTHO_CLIP'):
+        v.clip_end = float(os.environ['SY_ORTHO_CLIP'])
 rot = s.camera.matrix_world.to_quaternion()
+# Boot directly into a glass test pose, without any prior orbit or history.
+orbit_start = float(os.getenv('SY_ORBIT_START', '0'))
+if orbit_start:
+    rot = Quaternion((0,0,1),orbit_start) @ rot
 rv.view_rotation = rot
+capture_pose = {}
+# In a separate quality run, make both devices draw every intermediate pose
+# once. Never treat a lockstep run as a throughput benchmark.
+duration = float(os.getenv('SY_DURATION','3.5'))
+fixed_steps = int(os.getenv('SY_ORBIT_STEPS', '0'))
+if fixed_steps:
+    assert mode in ('v024','package') and kind=='prism' and s.sy_render.viewport_samples==1
+    assert 2 <= fixed_steps <= 256 and duration > 0
 motion_start = None
 state = 'warm'
 eid = None
@@ -175,7 +191,9 @@ elif phase_edits:
     phase_stages = ('worldg', 'smokeg', 'linkedg', 'restoredg')
 else:
     phase_stages = ()
-duration = float(os.getenv('SY_DURATION','3.5'))
+# Keep the fixed end angle independent of elapsed time for glass tests.
+# With a three-radian orbit the striped receivers occlude the glass itself.
+orbit_rate = float(os.getenv('SY_ORBIT_RATE', '.5'))
 def monitor():
     # GPU total includes all desktop applications, not per-process VRAM.
     while not peak_stop.is_set():
@@ -231,9 +249,22 @@ def post():
     if (last['final'] and state in ('warm','settle') + phase_stages
             and last['sent']>=since and not last.get('cached')):
         raw=e._live.images.read(last['serial'])
-        if raw is not None:np.save(str(dst)+'_'+state+'_raw.npy',raw)
+        if raw is not None:
+            np.save(str(dst)+'_'+state+'_raw.npy',raw)
+            if last['id'] == e._live.id:
+                capture_pose[state] = {k:e._live.key[k] for k in ('view','proj')}
     data={**last,'present':t,'phase':state,'pid':e._live.job.process.pid,'revision':e._live.revision}
     details.append(data)
+    if fixed_steps and last['final'] and last['id']==e._live.id:
+        cache=e._live.cache
+        assert cache.bytes == sum(image.nbytes for _,image in cache.entries.values())
+        assert cache.bytes <= 128 * 1024**2 and len(cache.entries) <= 16
+    if fixed_steps and state=='move' and last['final'] and last['id']==e._live.id and last['sent']>=since:
+        assert not last.get('cached')
+        capture_pose[str(len(poses))] = {k:e._live.key[k] for k in ('view','proj')}
+        raw=e._live.images.read(last['serial'])
+        assert raw is not None
+        np.save(str(dst)+'_step'+str(len(poses))+'_raw.npy',raw)
     if state=='move' and last['id']!=eid and last['sent']>=since:
         eid=last['id']
         # Match input time to pose when possible. Render issue time separately.
@@ -276,8 +307,9 @@ def finish():
         if not texture_checks or not all(texture_checks):
             errors.append('RGBA16F texture verification failed')
     times=[(t-st)*1000 for _,st,t,_ in shown if st is not None]
-    info=dict(mode=mode,kind=kind,size=[r.width,r.height],seconds=duration,
-        count=len(shown),input=len(poses),fps=len(shown)/duration,
+    info=dict(mode=mode,kind=kind,orbit_start=orbit_start,capture_pose=capture_pose,
+        size=[r.width,r.height],seconds=duration,orbit_rate=orbit_rate,fixed_steps=fixed_steps,
+        count=len(shown),input=len(poses),fps=None if fixed_steps else len(shown)/duration,
         latency=np.percentile(times,[50,95]).tolist() if times else None,
         peak=max([m[1] for m in memory],default=0),alive=alive,errors=errors,pixels=pixel_log)
     print('RESULT',json.dumps(info),flush=True)
@@ -304,12 +336,22 @@ def tick():
             elif mode=='eevee':
                 a.tag_redraw()
         elif state=='move':
-            if dt>=duration:
-                rv.view_rotation=Quaternion((0,0,1),duration*.5) @ rot
+            if fixed_steps:
+                if poses and str(len(poses)) not in capture_pose:
+                    return .008
+                step=len(poses)+1
+                rv.view_rotation=Quaternion((0,0,1),duration*orbit_rate*step/fixed_steps) @ rot
+                if step == fixed_steps:
+                    goto('settle')
+                else:
+                    poses.append(now())
+                a.tag_redraw()
+            elif dt>=duration:
+                rv.view_rotation=Quaternion((0,0,1),duration*orbit_rate) @ rot
                 goto('settle')
                 a.tag_redraw()
             else:
-                rv.view_rotation=Quaternion((0,0,1),dt*.5) @ rot
+                rv.view_rotation=Quaternion((0,0,1),dt*orbit_rate) @ rot
                 poses.append(now())
                 a.tag_redraw()
         elif state=='settle':

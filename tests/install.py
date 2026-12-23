@@ -9,14 +9,39 @@ for key in ('CONFIG','SCRIPTS','DATAFILES','EXTENSIONS'):
     assert folder.is_relative_to(root/'qa21')
     folder.mkdir(exist_ok=True,parents=True)
 assert Path(bpy.utils.user_resource('SCRIPTS')).resolve().is_relative_to(root/'qa21')
-z=Path(os.environ.get('SY_DIST',root/'dist24'))/'SY_Render_0.2.4_Blender_4.5_Windows_x64.zip'
+z=Path(os.environ.get('SY_DIST',root/'dist25'))/'SY_Render_0.2.5_Blender_4.5_Windows_x64.zip'
 print('INSTALL',bpy.utils.user_resource('SCRIPTS'),z,flush=True)
 assert bpy.ops.preferences.addon_install(filepath=str(z),overwrite=True,enable_on_install=False)=={'FINISHED'}
 assert bpy.ops.preferences.addon_enable(module='sy_render')=={'FINISHED'}
 import sy_render
 assert Path(sy_render.__file__).resolve().is_relative_to(root/'qa21')
-assert sy_render.bl_info['version']==(0,2,4)
+assert sy_render.bl_info['version']==(0,2,5)
 print('ENABLED',sy_render.__file__,flush=True)
+
+# Stress eviction by both count and byte size, including re-insertion and LRU.
+from types import SimpleNamespace
+from sy_render.preview import PoseCache
+cache = PoseCache()
+mib = 1 << 20
+for i in range(16):
+    cache.put(i, {'samples':1}, SimpleNamespace(nbytes=mib))
+assert cache.get(0) and cache.bytes == 16*mib
+cache.put(16, {'samples':1}, SimpleNamespace(nbytes=mib))
+assert cache.get(1) is None and len(cache.entries)==16 and cache.bytes==16*mib
+cache.put(16, {'samples':32}, SimpleNamespace(nbytes=127*mib))
+assert list(cache.entries)==[0,16] and cache.bytes==128*mib
+cache.put(17, {}, SimpleNamespace(nbytes=129*mib))
+assert cache.get(17) is None and cache.get(16)[0]['samples']==32
+for itemsize in (2,4):
+    cache = PoseCache()
+    size = 1280*720*4*itemsize
+    count = min(16,128*mib//size)
+    for i in range(80):
+        cache.put(i, {'samples':32}, SimpleNamespace(nbytes=size))
+        assert cache.bytes == min(i+1,count)*size
+    assert list(cache.entries) == list(range(80-count,80))
+print('PASS_POSE_CACHE_EVICTION',flush=True)
+
 bpy.context.preferences.view.language='zh_HANT'
 bpy.context.preferences.view.use_translate_interface=True
 bpy.context.preferences.view.use_translate_tooltips=True

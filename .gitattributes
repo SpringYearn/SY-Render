@@ -5,3 +5,4 @@ src/addon/sy_render/*.py text eol=lf
 src/addon/sy_render/README_zh-TW.md text eol=lf
 src/addon/sy_render/COPYING.txt text eol=crlf
 src/native/SY-Render-0.2.4-preview.patch -text -whitespace
+src/native/SY-Render-0.2.5-preview.patch -text -whitespace

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Original, self-contained optical study for SY Render 0.2.4 and Blender 4.5."""
+"""Original, self-contained optical study for SY Render 0.2.5 and Blender 4.5."""
 import math
 import os
 import sys
@@ -15,7 +15,7 @@ from scenes import node_of, aim, surface
 import sy_render
 
 if __name__ == '__main__':
-    assert sy_render.bl_info['version'] == (0, 2, 4)
+    assert sy_render.bl_info['version'] == (0, 2, 5)
     sy_render.register()
 
 

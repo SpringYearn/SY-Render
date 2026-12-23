@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Summarize viewport timings and compare raw linear RGBA images without recording paths.
-Usage: python tests/measure.py <qa21> v023_fog_t1 package_fog_t1 eevee_fog_t1
+Usage: python tests/measure.py <qa21> v024_fog_t1 package_fog_t1 eevee_fog_t1
 """
 import json
 from pathlib import Path
@@ -35,6 +35,8 @@ def sustained(info, seconds=10):
 def stats(folder, name, expected=32):
     info = json.loads((folder / (name + '.json')).read_text('utf8'))
     lines = (folder / (name + '.log')).read_text('utf8', errors='replace').splitlines()
+    if info.get('fixed_steps'):
+        raise ValueError("Lockstep images are for quality comparisons only")
     assert not info['errors'] and not info['alive'] and info['count'] > 0, name
     assert len(info['shown']) == info['count']
     records = [row for row in info['details'] if row.get('phase') == 'move']
