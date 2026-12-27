@@ -1,10 +1,17 @@
 # Build the SY Render 0.2.6 add-on
 
-Obtain both SOURCE_ONLY_SY_Render_0.2.6.zip and [SOURCE_ONLY_SY_Render_0.1.2.zip](https://github.com/SpringYearn/SY-Render/releases/download/v0.1.2/SOURCE_ONLY_SY_Render_0.1.2.zip). Check SHA256SUMS.txt from the 0.2.6 release assets. The source ZIP omits its own checksum file to avoid a circular dependency. The latter archive includes the complete SY Blender tree, corresponding dependency sources and the original build documentation. The upstream Blender baseline is 836beaaf597a4e32fdab207e461c5ce542271db2. Start the preview build from the SY 1d5ee7b6b8e931b98620aa7f852ae451ba32818b tree in Blender_SY_Render_1d5ee7b6b8e9.tar.xz. Do not apply the older Blender-to-SY patch a second time.
+Download both source archives and verify them against the [0.2.6 release checksums](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.6/SHA256SUMS.txt). The 0.2.6 source ZIP omits its own checksum file to avoid a circular dependency.
+
+| Archive | Directory to use |
+| --- | --- |
+| [SOURCE_ONLY_SY_Render_0.2.6.zip](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.6/SOURCE_ONLY_SY_Render_0.2.6.zip) | Set `SY_REPO` to the extracted `SY-Render` directory containing `src`, `tests` and `tools`. |
+| [SOURCE_ONLY_SY_Render_0.1.2.zip](https://github.com/SpringYearn/SY-Render/releases/download/v0.1.2/SOURCE_ONLY_SY_Render_0.1.2.zip) | Extract `Blender_SY_Render_1d5ee7b6b8e9.tar.xz` and set `SY_SRC` to the root of that tree. The ZIP also contains dependency sources and the original build documentation. |
+
+The SY tree at `1d5ee7b6b8e931b98620aa7f852ae451ba32818b` already includes the changes from upstream Blender `836beaaf597a4e32fdab207e461c5ce542271db2`. Apply only the cumulative preview patch below.
 
 ## Native preview on Windows x64
 
-Use a Visual Studio x64 Developer command prompt with CMake, Git LFS and Ninja on PATH. Set SY_REPO to this repository and SY_SRC to the extracted SY tree, then change to SY_SRC. Configure the Windows precompiled dependencies at lib/windows_x64 using revision a5426d2cc41dddeaea3dfa150c24798e02f757fc. Instructions and dependency licenses are in the 0.1.2 companion. A release build only needs release libraries. This separate worker includes both Vulkan and OpenGL and omits Cycles. The host can stay on OpenGL while the isolated preview uses Vulkan. Blender's public host and the shipped F12 binary retain their own settings.
+Use a Visual Studio x64 Developer command prompt with CMake, Git LFS and Ninja on PATH. Set both variables above to absolute paths. Configure the Windows precompiled dependencies at lib/windows_x64 using revision a5426d2cc41dddeaea3dfa150c24798e02f757fc. Instructions and dependency licenses are in the 0.1.2 companion. A release build only needs release libraries. This separate worker includes both Vulkan and OpenGL and omits Cycles. The host can stay on OpenGL while the isolated preview uses Vulkan. Blender's public host and the shipped F12 binary retain their own settings.
 
 ~~~bat
 cd /d "%SY_SRC%"
@@ -21,6 +28,7 @@ Use a clean build directory for the cumulative preview patch. A stale incrementa
 First build a full add-on without the optional archive. Extract it under a disposable SY_TEST_ROOT/build directory. Set the test environment described below with a fresh, private BLENDER_USER_DATAFILES. Use only the public synthetic fixtures. Set SY_ADDON_KEEP_JOBS=1 and SY_ADDON_STATS=1. Use tests/batch21.ps1 to run new_large_seeds, new_fog_seeds, new_prism_seeds, new_portrait_seeds, new_textured_seeds and new_mixed_seeds on Vulkan (RTX, 1280 × 720 view, SY_TILE=1, SY_SAMPLES=8, SY_DURATION=3). Use the completed SY_Render_*/worker.log files from this run and its private sy_render_core_cache/1d5ee7b6b8e9/sy-vk24 directory. Supply full paths instead of the example names.
 
 ~~~bat
+cd /d "%SY_REPO%"
 python.exe tools\spirv.py "%SY_SRC%\source\blender\draw\engines\sy_render\sy_render_shader.cc" "%CACHE%" ..\sy_static.zip "%LOG1%" "%LOG2%" "%LOG3%" "%LOG4%" "%LOG5%" "%LOG6%"
 python.exe tests\cache.py
 ~~~
@@ -29,9 +37,12 @@ Only names matched to SY static shader declarations are accepted. Driver binarie
 
 ## Packaging
 
-For the verified distribution layout, extract a clean previous official SY add-on 0.2.5 into a staging directory called previous. Its runtime and PACKAGE.json supply the unchanged 5,446 runtime files shared by both workers. The packaging tool verifies every reused file including the preserved F12 executable. For all demo checksums include the three release SY_Demo_*.blend and SY_View_*.png examples alongside the two archives. Copy the complete SOURCE_ONLY_SY_Render_0.1.2.zip into dist26. Run from SY_REPO with Python 3.11. Adjust paths to the staging directories if necessary.
+For the verified distribution layout, extract the [0.2.5 Windows add-on](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.5/SY_Render_0.2.5_Blender_4.5_Windows_x64.zip) into `%SY_REPO%\..\previous` after checking its [0.2.5 checksum](https://github.com/SpringYearn/SY-Render/releases/download/v0.2.5/SHA256SUMS.txt). Confirm that `previous\sy_render\PACKAGE.json` and `previous\sy_render\runtime` exist. The packaging tool verifies all 5,446 reused files, including the preserved F12 executable.
+
+Create `%SY_REPO%\..\dist26` and copy the complete `SOURCE_ONLY_SY_Render_0.1.2.zip` there. For all demo checksums, include the three `SY_Demo_*.blend` and three `SY_View_*.png` release files in that directory. Keep the downloaded release checksums separate. The last command writes a fresh `SHA256SUMS.txt` in both `dist26` and `%SY_REPO%`. Run the commands with Python 3.11.
 
 ~~~bat
+cd /d "%SY_REPO%"
 python.exe tools\package.py ..\previous\sy_render ..\previous\sy_render\PACKAGE.json ..\dist26 "%SY_SRC%\..\b\bin\blender.exe"
 python.exe tools\source.py ..\dist26
 ~~~
